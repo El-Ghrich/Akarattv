@@ -11,6 +11,7 @@ import { articleHref, isDoc } from './utils'
 
 type ArticleRailProps = {
   categoryLink: string
+  categorySlug?: string
   content: ArticleContent
   hasLatest: boolean
   items: ArticleTeaser[]
@@ -20,6 +21,7 @@ type ArticleRailProps = {
 
 export function ArticleRail({
   categoryLink,
+  categorySlug,
   content,
   hasLatest,
   items,
@@ -31,7 +33,9 @@ export function ArticleRail({
       aria-label={hasLatest ? content.latest.title : adsCopy[locale].marker}
       className="hidden space-y-6 lg:col-span-3 lg:block"
     >
-      {showAdSlots ? <AdSlot locale={locale} slot="sidebar" /> : null}
+      {showAdSlots ? (
+        <AdSlot category={categorySlug} locale={locale} slot="sidebar" />
+      ) : null}
       {hasLatest ? (
         <div className="rounded-card border border-line bg-surface p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">

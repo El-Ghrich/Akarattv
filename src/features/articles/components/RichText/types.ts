@@ -41,6 +41,8 @@ export type InfoBoxFields = {
 }
 
 export type RichTextProps = {
+  /** Category slug used for targeted in-article ads. */
+  category?: string
   className?: string
   content: Article['content'] | null | undefined
   locale: Locale

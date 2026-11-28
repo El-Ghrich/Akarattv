@@ -30,6 +30,7 @@ import type {
 } from './types'
 
 type CreateConvertersArgs = {
+  category?: string
   defaultConverters: Parameters<JSXConvertersFunction>[0]['defaultConverters']
   headingIds: WeakMap<object, number>
   locale: Locale
@@ -37,6 +38,7 @@ type CreateConvertersArgs = {
 }
 
 export const createConverters = ({
+  category,
   defaultConverters,
   headingIds,
   locale,
@@ -61,14 +63,14 @@ export const createConverters = ({
 
     paragraph: ({ node, nodesToJSX }) => {
       const children = nodesToJSX({ nodes: node.children })
-      const paragraph = <p dir={dir(node)}>{children.length > 0 ? children : <br />}</p>
+      const paragraph = <p dir={dir(node, locale)}>{children.length > 0 ? children : <br />}</p>
 
       if (!placement?.shouldInject || placement.afterNode !== node) return paragraph
 
       return (
         <React.Fragment key="in-article-1">
           {paragraph}
-          <AdSlot locale={locale} slot="in-article-1" />
+          <AdSlot category={category} locale={locale} slot="in-article-1" />
         </React.Fragment>
       )
     },
@@ -81,7 +83,7 @@ export const createConverters = ({
 
       return React.createElement(
         tag,
-        { dir: dir(node), ...(id ? { id: `section-${id}` } : {}) },
+        { dir: dir(node, locale), ...(id ? { id: `section-${id}` } : {}) },
         children,
       )
     },
@@ -89,7 +91,7 @@ export const createConverters = ({
     quote: ({ node, nodesToJSX }) => {
       const children = nodesToJSX({ nodes: node.children })
 
-      return <blockquote dir={dir(node)}>{children}</blockquote>
+      return <blockquote dir={dir(node, locale)}>{children}</blockquote>
     },
 
     list: ({ node, nodesToJSX }) => {
@@ -98,7 +100,7 @@ export const createConverters = ({
 
       return React.createElement(
         tag,
-        { className: `list-${node.listType ?? 'bullet'}`, dir: dir(node) },
+        { className: `list-${node.listType ?? 'bullet'}`, dir: dir(node, locale) },
         children,
       )
     },
@@ -125,7 +127,7 @@ export const createConverters = ({
 
       const alt = uploadNode.fields?.alt || media.alt || ''
 
-      return image(media, alt, uploadNode.fields?.caption ?? media.caption)
+      return image(media, alt, uploadNode.fields?.caption ?? media.caption, locale)
     },
 
     blocks: {
@@ -135,7 +137,7 @@ export const createConverters = ({
 
         if (!media) return null
 
-        return image(media, fields.alt || media.alt || '', fields.caption)
+        return image(media, fields.alt || media.alt || '', fields.caption, locale)
       },
 
       pullQuote: ({ node }) => {
@@ -145,7 +147,7 @@ export const createConverters = ({
 
         return (
           <figure className="rich-text__pullquote">
-            <blockquote dir="auto">
+            <blockquote dir={dir(node, locale)}>
               <p>{fields.quote}</p>
             </blockquote>
             {fields.attribution ? (
@@ -169,7 +171,7 @@ export const createConverters = ({
             : null
 
         return (
-          <aside className="rich-text__related" dir="auto">
+          <aside className="rich-text__related" dir={dir(node, locale)}>
             <span className="rich-text__related-label">{relatedLabel[locale]}</span>
             <a href={articleHref(article, locale)}>
               <span className="rich-text__related-title">
@@ -220,7 +222,7 @@ export const createConverters = ({
         return (
           <aside
             className={`rich-text__infobox rich-text__infobox--${variant}`}
-            dir="auto"
+            dir={dir(node, locale)}
             role="note"
           >
             <InfoIcon className="rich-text__infobox-icon" />

@@ -29,9 +29,9 @@ export const adSlots = {
     placement: {
       region: 'layout-after-header',
       position: 'above-the-fold',
-      // Phase B passes a server-computed availability check here. Until then
-      // the shell renders only in debug mode.
-      note: 'must not collapse after load',
+      // Space is reserved only while delivery is loading. An empty result
+      // collapses immediately rather than leaving a blank top banner.
+      note: 'reserve while loading, collapse when empty',
     },
     collapseStrategy: 'render-only-if-known',
   },

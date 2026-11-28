@@ -52,8 +52,8 @@ describe('asMedia / image', () => {
   })
 
   it('renders nothing without a URL', () => {
-    expect(image({ alt: 'x' } as never, 'alt')).toBe(null)
-    expect(image({ url: '' } as never, 'alt')).toBe(null)
+    expect(image({ alt: 'x' } as never, 'alt', undefined, 'fr')).toBe(null)
+    expect(image({ url: '' } as never, 'alt', undefined, 'fr')).toBe(null)
   })
 
   it('renders a figure with fallback 4:3 dimensions and an optional caption', async () => {
@@ -63,10 +63,10 @@ describe('asMedia / image', () => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
     await act(async () => {
-      root.render(image({ url: '/media/x.jpg' } as never, 'Alt text', 'Légende'))
+      root.render(image({ url: '/media/x.jpg' } as never, 'Alt text', 'Légende', 'fr'))
     })
 
-    expect(container.querySelector('figure')?.getAttribute('dir')).toBe('auto')
+    expect(container.querySelector('figure')?.getAttribute('dir')).toBe('ltr')
     expect(container.querySelector('figcaption')?.textContent).toBe('Légende')
     const img = container.querySelector('img')
     expect(img?.getAttribute('alt')).toBe('Alt text')
@@ -94,10 +94,14 @@ describe('youtubeId', () => {
 })
 
 describe('labels and direction', () => {
-  it('defers direction to the browser', () => {
-    expect(dir({ direction: 'rtl' })).toBe('auto')
-    expect(dir({ direction: 'ltr' })).toBe('auto')
-    expect(dir({})).toBe('auto')
+  it('uses the article locale as the base direction for body blocks', () => {
+    expect(dir({ direction: 'rtl' }, 'ar')).toBe('rtl')
+    expect(dir({ direction: 'ltr' }, 'ar')).toBe('rtl')
+    expect(dir({}, 'ar')).toBe('rtl')
+
+    expect(dir({ direction: 'ltr' }, 'fr')).toBe('ltr')
+    expect(dir({ direction: 'rtl' }, 'fr')).toBe('ltr')
+    expect(dir({}, 'fr')).toBe('ltr')
   })
 
   it('has localized info-box and related-article labels', () => {

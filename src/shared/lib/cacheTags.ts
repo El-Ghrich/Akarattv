@@ -5,6 +5,7 @@
  * loaded by `payload.config.ts`).
  */
 export const CONTENT_TAGS = {
+  ads: 'ads',
   articles: 'articles',
   categories: 'categories',
   regions: 'regions',
@@ -14,6 +15,7 @@ export const CONTENT_TAGS = {
 
 /** Tag sets invalidated by collection hooks. */
 export const revalidationTags = {
+  ad: [CONTENT_TAGS.ads],
   article: [CONTENT_TAGS.articles, CONTENT_TAGS.categories, CONTENT_TAGS.regions],
   category: [CONTENT_TAGS.categories, CONTENT_TAGS.articles],
   // Region names and slugs appear on articles, the homepage and the footer.

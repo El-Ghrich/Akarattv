@@ -74,6 +74,8 @@ export interface Config {
     regions: Region;
     articles: Article;
     videos: Video;
+    advertisers: Advertiser;
+    ads: Ad;
     redirects: Redirect;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -90,6 +92,8 @@ export interface Config {
     regions: RegionsSelect<false> | RegionsSelect<true>;
     articles: ArticlesSelect<false> | ArticlesSelect<true>;
     videos: VideosSelect<false> | VideosSelect<true>;
+    advertisers: AdvertisersSelect<false> | AdvertisersSelect<true>;
+    ads: AdsSelect<false> | AdsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -376,6 +380,69 @@ export interface Video {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "advertisers".
+ */
+export interface Advertiser {
+  id: number;
+  name: string;
+  /**
+   * Email, phone or both.
+   */
+  contact?: string | null;
+  logo?: (number | null) | Media;
+  notes?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ads".
+ */
+export interface Ad {
+  id: number;
+  internalName: string;
+  identity: {
+    advertiser: number | Advertiser;
+    status: 'draft' | 'active' | 'paused';
+    slot:
+      | 'top-banner'
+      | 'in-article-1'
+      | 'article-end'
+      | 'sidebar'
+      | 'home-between-sections'
+      | 'mobile-bottom-bar'
+      | 'popup';
+  };
+  creatives: {
+    desktopCreative: number | Media;
+    mobileCreative: number | Media;
+  };
+  delivery: {
+    /**
+     * Must start with https://.
+     */
+    destinationUrl: string;
+    labelText?: string | null;
+    startDate: string;
+    endDate: string;
+    /**
+     * Relative chance of being selected among ads in the same slot.
+     */
+    weight: number;
+  };
+  /**
+   * Reserved for future filtering. Not used by delivery yet.
+   */
+  targeting?: {
+    locale?: ('ar' | 'fr') | null;
+    categories?: (number | Category)[] | null;
+    regions?: (number | Region)[] | null;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Enter the full old path, including the language prefix, for example /ar/articles/old-slug.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -548,6 +615,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'videos';
         value: number | Video;
+      } | null)
+    | ({
+        relationTo: 'advertisers';
+        value: number | Advertiser;
+      } | null)
+    | ({
+        relationTo: 'ads';
+        value: number | Ad;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -769,6 +844,56 @@ export interface VideosSelect<T extends boolean = true> {
   showOnHomepage?: T;
   order?: T;
   refreshMetadata?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "advertisers_select".
+ */
+export interface AdvertisersSelect<T extends boolean = true> {
+  name?: T;
+  contact?: T;
+  logo?: T;
+  notes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ads_select".
+ */
+export interface AdsSelect<T extends boolean = true> {
+  internalName?: T;
+  identity?:
+    | T
+    | {
+        advertiser?: T;
+        status?: T;
+        slot?: T;
+      };
+  creatives?:
+    | T
+    | {
+        desktopCreative?: T;
+        mobileCreative?: T;
+      };
+  delivery?:
+    | T
+    | {
+        destinationUrl?: T;
+        labelText?: T;
+        startDate?: T;
+        endDate?: T;
+        weight?: T;
+      };
+  targeting?:
+    | T
+    | {
+        locale?: T;
+        categories?: T;
+        regions?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

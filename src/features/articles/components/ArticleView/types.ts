@@ -17,7 +17,7 @@ export type ArticleViewProps = {
   latest?: ArticleTeaser[]
   locale: Locale
   preview?: boolean
-  /** Debug-only: render reserved ad shells. Never set in Live Preview. */
+  /** Render reserved ad shells. Live Preview opts out. */
   showAdSlots?: boolean
   shareUrl: string
 }

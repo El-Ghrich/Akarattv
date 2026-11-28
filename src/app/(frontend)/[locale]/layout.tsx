@@ -130,16 +130,14 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
         <NextIntlClientProvider>
           <ConsentProvider analyticsEnabled={analyticsEnabled} locale={locale}>
             <SiteHeader alternates={alternates} locale={locale} newsletterHref={newsletterHref} />
-            {adsDebugEnabled ? <AdSlot locale={locale} slot="top-banner" /> : null}
+            <AdSlot locale={locale} slot="top-banner" />
             {children}
             <SiteFooter alternates={alternates} locale={locale} />
+            <AdSlot locale={locale} slot="mobile-bottom-bar" />
             {adsDebugEnabled ? (
-              <>
-                <AdSlot locale={locale} slot="mobile-bottom-bar" />
-                <React.Suspense fallback={null}>
-                  <AdPopup locale={locale} />
-                </React.Suspense>
-              </>
+              <React.Suspense fallback={null}>
+                <AdPopup locale={locale} />
+              </React.Suspense>
             ) : null}
             {analyticsEnabled ? <ConsentModeScript /> : null}
             <React.Suspense fallback={null}>

@@ -14,9 +14,11 @@ export type { RichTextProps } from './types'
  *
  * Everything that has a native semantic element gets one: figures with
  * captions, block quotes with citations, ordered/unordered lists, etc.
- * `dir` is set on every block so Arabic, French and numbers can coexist.
+ * `dir` on every block follows the article locale, so Arabic copy stays RTL
+ * even when a paragraph starts with a number or a Latin token.
  */
 export function RichText({
+  category,
   className,
   content,
   locale,
@@ -49,7 +51,7 @@ export function RichText({
   }
 
   const converters: JSXConvertersFunction = ({ defaultConverters }) =>
-    createConverters({ defaultConverters, headingIds, locale, placement })
+    createConverters({ category, defaultConverters, headingIds, locale, placement })
 
   return (
     <LexicalRichText

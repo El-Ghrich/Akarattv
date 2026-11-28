@@ -4,6 +4,7 @@ import * as migration_20261114_142001_redirects from './20261114_142001_redirect
 import * as migration_20261114_150311_videos from './20261114_150311_videos';
 import * as migration_20261121_151904 from './20261121_151904';
 import * as migration_20261121_170920 from './20261121_170920';
+import * as migration_20261128_122514_add_ads from './20261128_122514_add_ads';
 
 export const migrations = [
   {
@@ -34,6 +35,11 @@ export const migrations = [
   {
     up: migration_20261121_170920.up,
     down: migration_20261121_170920.down,
-    name: '20261121_170920'
+    name: '20261121_170920',
+  },
+  {
+    up: migration_20261128_122514_add_ads.up,
+    down: migration_20261128_122514_add_ads.down,
+    name: '20261128_122514_add_ads'
   },
 ];

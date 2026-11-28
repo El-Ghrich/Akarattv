@@ -4,16 +4,18 @@ import type { ReactNode } from 'react'
 
 import type { Locale } from '@/i18n/routing'
 
-import type { Direction, InfoBoxFields, MediaFields } from './types'
+import type { InfoBoxFields, MediaFields } from './types'
 
 /**
- * Lexical stores a direction per block node, but that value is inherited when
- * the editor presses Enter, so a Latin paragraph written right after an Arabic
- * one can be stored as `rtl`. Let the browser infer the base direction from the
- * first strong character instead: that is what makes a single paragraph mixing
- * Arabic, French and numbers render correctly on the frontend.
+ * The article locale owns the base direction of body blocks. Lexical's stored
+ * node direction is unreliable (it is inherited when the editor presses Enter),
+ * and `dir="auto"` is worse for an Arabic article because a leading number or
+ * Latin token makes the browser compute `ltr` for a whole Arabic paragraph.
+ * An explicit locale keeps Arabic copy right-aligned; within that base
+ * direction the browser still orders mixed Latin runs correctly.
  */
-export const dir = (_node: { direction?: Direction }): 'auto' => 'auto'
+export const dir = (_node: unknown, locale: Locale): 'ltr' | 'rtl' =>
+  locale === 'ar' ? 'rtl' : 'ltr'
 
 export const articleHref = (reference: unknown, locale: Locale): string => {
   if (reference !== null && typeof reference === 'object') {
@@ -43,12 +45,13 @@ const BODY_IMAGE_SIZES = '(max-width: 800px) 100vw, 720px'
 export const image = (
   media: MediaFields,
   alt: string,
-  caption?: null | string,
+  caption: null | string | undefined,
+  locale: Locale,
 ): ReactNode => {
   if (!media.url) return null
 
   return (
-    <figure className="rich-text__figure" dir="auto">
+    <figure className="rich-text__figure" dir={dir({}, locale)}>
       <Image
         alt={alt}
         // Stored dimensions reserve the right amount of space before load.

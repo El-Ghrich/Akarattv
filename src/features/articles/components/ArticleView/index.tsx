@@ -45,6 +45,7 @@ export function ArticleView({
   } = getArticleLayout(article, latest, headings, showAdSlots)
 
   const categoryLink = category ? categoryHref(locale, category.slug) : `/${locale}#latest-news`
+  const categorySlug = category?.slug
 
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale}>
@@ -77,13 +78,16 @@ export function ArticleView({
 
         <article className={`${articleColumnClass({ hasRightRail, hasToc })} mx-auto w-full max-w-[720px]`}>
           <RichText
+            category={categorySlug}
             className="article-content"
             content={article.content}
             locale={locale}
             showAdSlot={showAdSlots}
           />
 
-          {showAdSlots ? <AdSlot locale={locale} slot="article-end" /> : null}
+          {showAdSlots ? (
+            <AdSlot category={categorySlug} locale={locale} slot="article-end" />
+          ) : null}
 
           <div className="mt-12 space-y-6 border-t border-line pt-8">
             <ArticleShare
@@ -108,6 +112,7 @@ export function ArticleView({
         {hasRightRail ? (
           <ArticleRail
             categoryLink={categoryLink}
+            categorySlug={categorySlug}
             content={content}
             hasLatest={hasLatest}
             items={latestItems}

@@ -38,6 +38,8 @@ import { Categories } from './collections/Categories'
 import { Regions } from './collections/Regions'
 import { Articles } from './collections/Articles'
 import { Videos } from './collections/Videos'
+import { Advertisers } from './collections/Advertisers'
+import { Ads } from './collections/Ads'
 import { ImageBlock } from './blocks/ImageBlock'
 import { PullQuoteBlock } from './blocks/PullQuoteBlock'
 import { RelatedArticleBlock } from './blocks/RelatedArticleBlock'
@@ -93,7 +95,7 @@ export default buildConfig({
       beforeLogin: ['@/features/auth/components/LoginChallenge#LoginChallenge'],
     },
   },
-  collections: [Users, Media, Authors, Categories, Regions, Articles, Videos],
+  collections: [Users, Media, Authors, Categories, Regions, Articles, Videos, Advertisers, Ads],
   editor: lexicalEditor({
     admin: {
       // No hover "+" add-block handle and no bottom "+" paragraph button:

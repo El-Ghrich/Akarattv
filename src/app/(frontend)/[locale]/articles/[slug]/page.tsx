@@ -12,7 +12,6 @@ import { JsonLd } from '@/features/seo/components/JsonLd'
 import { LiveArticle } from '@/features/articles/components/LiveArticle'
 import { getPathname } from '@/i18n/navigation'
 import { routing, type Locale } from '@/i18n/routing'
-import { adsDebugEnabled } from '@/features/ads/lib/adsDebug'
 import { getArticleAlternates } from '@/features/seo/lib/articleAlternates'
 import { getArticle, getLatestArticles } from '@/features/articles/lib/articles'
 import {
@@ -107,7 +106,7 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
   // append `?preview=1` to the URL without ever seeing unpublished content.
   const preview = requestedPreview && Boolean(user)
   // No debug shells in Live Preview, matching the GA exclusion for preview pages.
-  const showAdSlots = adsDebugEnabled && !preview
+  const showAdSlots = !preview
   const article = await getArticle(slug, locale, preview)
 
   if (!article) notFound()

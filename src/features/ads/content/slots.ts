@@ -21,10 +21,10 @@ export const adSlots = {
     label: { ar: 'شريط علوي', en: 'Top banner', fr: 'Bannière haute' },
     kind: 'in-flow',
     display: {
-      desktop: { width: 970, height: 90, maxWidth: 970 },
+      desktop: { width: 728, height: 90, maxWidth: 728 },
       mobile: { width: 320, height: 100, maxWidth: 320 },
     },
-    minUploadWidth: 1940,
+    minUploadWidth: 1456,
     allowedFormats: ['image'],
     placement: {
       region: 'layout-after-header',

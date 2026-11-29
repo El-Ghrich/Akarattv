@@ -25,21 +25,27 @@ type AdState = 'empty' | 'house' | 'loaded' | 'loading'
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
+const nonEmptyString = (value: unknown): boolean =>
+  typeof value === 'string' && Boolean(value.trim())
+
+const optionalString = (value: unknown): boolean =>
+  value === undefined || nonEmptyString(value)
+
 const isPublicAd = (value: unknown): value is PublicAd => {
   if (!isRecord(value)) return false
 
-  const strings = [
-    'desktopAlt',
-    'desktopImageUrl',
-    'label',
-    'link',
-    'mobileAlt',
-    'mobileImageUrl',
-  ] as const
+  const desktop = nonEmptyString(value.desktopAlt) && nonEmptyString(value.desktopImageUrl)
+  const mobile = nonEmptyString(value.mobileAlt) && nonEmptyString(value.mobileImageUrl)
 
   return (
     typeof value.id === 'number' &&
-    strings.every((key) => typeof value[key] === 'string') &&
+    (desktop || mobile) &&
+    optionalString(value.desktopAlt) &&
+    optionalString(value.desktopImageUrl) &&
+    nonEmptyString(value.label) &&
+    nonEmptyString(value.link) &&
+    optionalString(value.mobileAlt) &&
+    optionalString(value.mobileImageUrl) &&
     typeof value.weight === 'number' &&
     Number.isFinite(value.weight) &&
     value.weight > 0
@@ -101,22 +107,34 @@ export function AdDeliveryClient({
   }, [category, emptyState, locale, slot])
 
   if (state === 'loaded' && ad) {
-    return (
-      <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale}>
-        <a
-          className="ad-delivery__link"
-          href={ad.link}
-          rel="sponsored noopener"
-          target="_blank"
-        >
-          <span className="ad-slot__label">{ad.label}</span>
-          <picture>
-            <source media="(max-width: 639px)" srcSet={ad.mobileImageUrl} />
-            <img alt={ad.desktopAlt} src={ad.desktopImageUrl} />
-          </picture>
-        </a>
-      </div>
-    )
+    const desktop =
+      ad.desktopImageUrl && ad.desktopAlt
+        ? { alt: ad.desktopAlt, url: ad.desktopImageUrl }
+        : null
+    const mobile =
+      ad.mobileImageUrl && ad.mobileAlt ? { alt: ad.mobileAlt, url: ad.mobileImageUrl } : null
+    const image = desktop ?? mobile
+
+    if (image) {
+      return (
+        <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale}>
+          <a
+            className="ad-delivery__link"
+            href={ad.link}
+            rel="sponsored noopener"
+            target="_blank"
+          >
+            <span className="ad-slot__label">{ad.label}</span>
+            <picture>
+              {desktop && mobile ? (
+                <source media="(max-width: 639px)" srcSet={mobile.url} />
+              ) : null}
+              <img alt={image.alt || ad.label} src={image.url} />
+            </picture>
+          </a>
+        </div>
+      )
+    }
   }
 
   if (state === 'house' && houseAd) {

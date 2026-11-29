@@ -50,7 +50,12 @@ const fetchEligibleAds = async (
     depth: 2,
     fallbackLocale: false,
     limit: 100,
-    locale: input.locale,
+    // Load every translation, including populated Media.alt values. The DTO
+    // mapper still prefers the requested locale and falls back only when that
+    // locale is missing; with `locale: input.locale`, `fallbackLocale: false`
+    // strips an alt that was authored in another language and the whole ad
+    // silently disappears from delivery.
+    locale: 'all',
     overrideAccess: true,
     where: buildAdEligibilityWhere({
       categoryIDs,

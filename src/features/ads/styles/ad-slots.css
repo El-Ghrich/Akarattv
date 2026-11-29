@@ -7,7 +7,8 @@
 .ad-slot {
   display: flex;
   justify-content: center;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
+  padding: 0.4rem;
   max-inline-size: 100%;
 }
 
@@ -21,6 +22,7 @@
 .ad-slot__label {
   display: block;
   padding-block-end: 0.25rem;
+  padding-top: 1rem;
   color: var(--color-ink-500);
   font-size: var(--text-label);
   line-height: 1.4;
@@ -35,6 +37,7 @@
   aspect-ratio: var(--ad-mobile-ratio, auto);
   overflow: hidden;
   text-align: center;
+  background: var(--color-surface);
 }
 
 .ad-delivery,
@@ -43,6 +46,15 @@
 .ad-delivery img {
   display: block;
   inline-size: 100%;
+}
+
+.ad-delivery picture {
+  block-size: 100%;
+}
+
+.ad-delivery img {
+  block-size: 100%;
+  object-fit: contain;
 }
 
 /* An empty slot must not leave a margin or reserved box behind. */

@@ -44,6 +44,46 @@ describe('public ad mapping', () => {
     })
   })
 
+  it('allows a desktop-only slot creative', () => {
+    const single = doc({
+      creatives: {
+        desktopCreative: {
+          alt: { ar: 'إعلان سطح المكتب' },
+          url: 'https://cdn.example.com/desktop.webp',
+        },
+      },
+    })
+
+    expect(toPublicAd(single, 'ar')).toEqual({
+      id: 42,
+      desktopAlt: 'إعلان سطح المكتب',
+      desktopImageUrl: 'https://cdn.example.com/desktop.webp',
+      label: 'إعلان',
+      link: 'https://example.com/offers',
+      weight: 3,
+    })
+  })
+
+  it('allows a mobile-only slot creative', () => {
+    const single = doc({
+      creatives: {
+        mobileCreative: {
+          alt: { fr: 'Publicité mobile' },
+          url: 'https://cdn.example.com/mobile.webp',
+        },
+      },
+    })
+
+    expect(toPublicAd(single, 'fr')).toEqual({
+      id: 42,
+      label: 'Publicité',
+      link: 'https://example.com/offers',
+      mobileAlt: 'Publicité mobile',
+      mobileImageUrl: 'https://cdn.example.com/mobile.webp',
+      weight: 3,
+    })
+  })
+
   it('uses the requested locale for label and alt text', () => {
     expect(toPublicAd(doc(), 'fr')).toMatchObject({
       desktopAlt: 'Desktop ad',
@@ -144,11 +184,11 @@ describe('public ad mapping', () => {
     expect(toPublicAd(http, 'ar')).toBe(null)
   })
 
-  it('rejects a document without a usable creative URL', () => {
+  it('rejects a document without any usable creative URL', () => {
     const broken = doc({
       creatives: {
         desktopCreative: { alt: { ar: 'د', fr: 'D' } },
-        mobileCreative: { alt: { ar: 'م', fr: 'M' }, url: 'https://cdn.example.com/m.webp' },
+        mobileCreative: { alt: { ar: 'م', fr: 'M' } },
       },
     })
 

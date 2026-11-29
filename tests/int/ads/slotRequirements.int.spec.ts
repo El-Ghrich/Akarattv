@@ -6,34 +6,35 @@ import { describe, expect, it } from 'vitest'
 import { adSlots } from '@/features/ads/content/adsRegistry'
 import {
   creativeRequirements,
+  requiredBreakpoints,
   slotHelpText,
   type CreativeRequirement,
 } from '@/features/ads/lib/adCreativeRequirements'
 
 const size = (requirement: CreativeRequirement | null) => {
   if (!requirement) throw new Error('Expected a creative requirement')
-  return { height: requirement.height, width: requirement.width }
+  return { height: requirement.idealHeight, width: requirement.idealWidth }
 }
 
 describe('creativeRequirements', () => {
-  it('derives upload sizes at twice the display size', () => {
+  it('derives ratio and minimum width at twice the display size', () => {
     expect(creativeRequirements(adSlots['top-banner'])).toEqual({
-      desktop: { height: 180, width: 1940 },
-      mobile: { height: 200, width: 640 },
+      desktop: { aspectRatio: '364 / 45', idealHeight: 180, idealWidth: 1456, minWidth: 1456 },
+      mobile: { aspectRatio: '16 / 5', idealHeight: 200, idealWidth: 640, minWidth: 640 },
     })
 
     expect(creativeRequirements(adSlots['in-article-1'])).toEqual({
-      desktop: { height: 500, width: 600 },
-      mobile: { height: 500, width: 600 },
+      desktop: { aspectRatio: '6 / 5', idealHeight: 500, idealWidth: 600, minWidth: 600 },
+      mobile: { aspectRatio: '6 / 5', idealHeight: 500, idealWidth: 600, minWidth: 600 },
     })
 
     expect(creativeRequirements(adSlots['home-between-sections'])).toEqual({
-      desktop: { height: 500, width: 1940 },
-      mobile: { height: 200, width: 640 },
+      desktop: { aspectRatio: '97 / 25', idealHeight: 500, idealWidth: 1940, minWidth: 1940 },
+      mobile: { aspectRatio: '16 / 5', idealHeight: 200, idealWidth: 640, minWidth: 640 },
     })
   })
 
-  it('matches the registry minUploadWidth instead of guessing a width', () => {
+  it('matches the registry minUploadWidth for desktop creatives', () => {
     for (const slot of Object.values(adSlots)) {
       const desktop = creativeRequirements(slot).desktop
       const mobile = creativeRequirements(slot).mobile
@@ -72,35 +73,58 @@ describe('creativeRequirements', () => {
     }
 
     const requirements = creativeRequirements(fakeSlot)
+    const desktop = requirements.desktop
 
-    expect(size(requirements.desktop)).toEqual({ height: 74, width: 182 })
+    expect(desktop?.minWidth).toBe(182)
+    expect(desktop?.idealHeight).toBe(74)
     expect(requirements.mobile).toBeNull()
   })
 })
 
+describe('requiredBreakpoints', () => {
+  it('requires one creative when both breakpoints have the same shape', () => {
+    expect(requiredBreakpoints(adSlots['in-article-1'])).toEqual(['desktop'])
+    expect(requiredBreakpoints(adSlots.popup)).toEqual(['desktop'])
+  })
+
+  it('requires only the visible breakpoint on hidden breakpoints', () => {
+    expect(requiredBreakpoints(adSlots.sidebar)).toEqual(['desktop'])
+    expect(requiredBreakpoints(adSlots['mobile-bottom-bar'])).toEqual(['mobile'])
+  })
+
+  it('requires both creatives when the breakpoint shapes differ', () => {
+    expect(requiredBreakpoints(adSlots['top-banner'])).toEqual(['desktop', 'mobile'])
+    expect(requiredBreakpoints(adSlots['article-end'])).toEqual(['desktop', 'mobile'])
+  })
+})
+
 describe('slotHelpText', () => {
-  it('shows the required upload sizes and placement region', () => {
+  it('shows ratio, minimum width and placement region', () => {
     const help = slotHelpText(adSlots['top-banner'])
 
-    expect(help).toContain('1940')
-    expect(help).toContain('180')
-    expect(help).toContain('640')
-    expect(help).toContain('200')
+    expect(help).toContain('8.09:1')
+    expect(help).toContain('1456px')
+    expect(help).toContain('16:5')
+    expect(help).toContain('640px')
     expect(help).toContain('layout-after-header')
   })
 
-  it('says which breakpoint is hidden', () => {
+  it('says which breakpoint is hidden and not required', () => {
     const sidebar = slotHelpText(adSlots.sidebar)
     const mobileBar = slotHelpText(adSlots['mobile-bottom-bar'])
 
-    expect(sidebar).toMatch(/mobile/i)
-    expect(sidebar).toMatch(/hidden/i)
-    expect(mobileBar).toMatch(/desktop/i)
-    expect(mobileBar).toMatch(/hidden/i)
+    expect(sidebar).toMatch(/mobile hidden/i)
+    expect(sidebar).toMatch(/mobile not required/i)
+    expect(mobileBar).toMatch(/desktop hidden/i)
+    expect(mobileBar).toMatch(/desktop not required/i)
+  })
+
+  it('marks a same-shape slot as needing one creative', () => {
+    expect(slotHelpText(adSlots['in-article-1'])).toMatch(/one creative is enough/i)
   })
 
   it('includes the aspect ratio for popup', () => {
-    expect(slotHelpText(adSlots.popup)).toContain('4 / 5')
+    expect(slotHelpText(adSlots.popup)).toContain('4:5')
   })
 })
 

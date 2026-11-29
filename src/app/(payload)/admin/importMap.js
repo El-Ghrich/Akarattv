@@ -20,6 +20,9 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { AdSlotHelp as AdSlotHelp_4dda9dc9b5b9c62faa8c8721144e418b } from '@/features/ads/components/AdSlotHelp'
+import { DesktopCreativeDescription as DesktopCreativeDescription_345cdc8590674417330f36aecff6fa6a } from '@/features/ads/components/AdCreativeDescription'
+import { MobileCreativeDescription as MobileCreativeDescription_345cdc8590674417330f36aecff6fa6a } from '@/features/ads/components/AdCreativeDescription'
+import { AdCreativeChecklist as AdCreativeChecklist_9461f8f7d178cecc1ad84c31d8dc1ae0 } from '@/features/ads/components/AdCreativeChecklist'
 import { DuplicateAdAction as DuplicateAdAction_b226c695e2922cbbf49c69235ee86169 } from '@/features/ads/components/DuplicateAdAction'
 import { LoginChallenge as LoginChallenge_f8523b088473ec8e05c9f85ea710acf4 } from '@/features/auth/components/LoginChallenge'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
@@ -49,6 +52,9 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#HeadingFeatureClient": HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ParagraphFeatureClient": ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@/features/ads/components/AdSlotHelp#AdSlotHelp": AdSlotHelp_4dda9dc9b5b9c62faa8c8721144e418b,
+  "@/features/ads/components/AdCreativeDescription#DesktopCreativeDescription": DesktopCreativeDescription_345cdc8590674417330f36aecff6fa6a,
+  "@/features/ads/components/AdCreativeDescription#MobileCreativeDescription": MobileCreativeDescription_345cdc8590674417330f36aecff6fa6a,
+  "@/features/ads/components/AdCreativeChecklist#AdCreativeChecklist": AdCreativeChecklist_9461f8f7d178cecc1ad84c31d8dc1ae0,
   "@/features/ads/components/DuplicateAdAction#DuplicateAdAction": DuplicateAdAction_b226c695e2922cbbf49c69235ee86169,
   "@/features/auth/components/LoginChallenge#LoginChallenge": LoginChallenge_f8523b088473ec8e05c9f85ea710acf4,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24,

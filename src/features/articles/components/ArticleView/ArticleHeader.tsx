@@ -49,7 +49,7 @@ export function ArticleHeader({
       {preview && isDraft ? (
         <p
           className="mb-6 inline-flex items-center rounded-full border border-gold-500 px-3 py-1 font-headline text-label font-bold text-gold-700"
-          dir="auto"
+          dir={locale === 'ar' ? 'rtl' : 'ltr'}
         >
           {content.draft}
         </p>

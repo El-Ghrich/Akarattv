@@ -19,6 +19,7 @@ export const privacy: InfoPageContent = {
         'Des informations techniques comme l’adresse IP, le type de navigateur, la page consultée et l’heure de la visite, dans les journaux techniques et de sécurité.',
         'Les données d’erreur collectées par Sentry, notamment le message d’erreur, le chemin de la page et le type d’appareil ou de navigateur.',
         'Les données d’audience collectées par Google Analytics 4 pour mesurer les visites et analyser l’interaction avec les contenus.',
+        'Des événements de mesure interne après votre accord seulement, comme une vue d’annonce, un clic sur une annonce ou la lecture d’un article. Ils ne contiennent ni adresse IP ni agent utilisateur brut : un identifiant visiteur quotidien et anonyme est dérivé d’un secret côté serveur.',
         'Les témoins nécessaires à la langue, à la session administrative et à la sécurité. Le conteneur Google Tag Manager, qui héberge la balise Google Analytics 4, est chargé sur les pages publiques avec tous les stockages refusés par défaut : aucun témoin d’analyse n’est déposé avant votre accord, et des mesures sans témoins sont envoyées en cas de refus ou d’absence de choix.',
       ],
       note: 'Le formulaire de newsletter actuellement affiché est une maquette et ne stocke aucune adresse électronique tant qu’il n’est pas relié à un service d’envoi.',
@@ -36,12 +37,13 @@ export const privacy: InfoPageContent = {
     },
     {
       id: 'analytics',
-      heading: 'Google Analytics 4',
+      heading: 'Mesure d’audience',
       paragraphs: [
         'Nous utilisons un conteneur Google Tag Manager pour diffuser la balise Google Analytics 4, qui mesure les visites et permet de comprendre quelles pages sont les plus lues ainsi que le parcours des visiteurs. Nous appliquons le « mode de consentement avancé » de Google (Consent Mode v2) : le conteneur est chargé sur les pages publiques après avoir refusé tous les stockages par défaut, donc aucun témoin d’analyse n’est déposé avant votre choix. En cas de refus ou d’absence d’interaction avec le bandeau, Google reçoit des signaux de mesure sans témoins ni identifiant de suivi, utilisés pour des statistiques agrégées et la modélisation. Le conteneur ne s’exécute ni sur les pages d’administration ni sur les aperçus d’articles.',
         'Après votre accord seulement, Google peut utiliser des témoins ou des identifiants similaires pour collecter des informations telles que : les pages consultées, les actions effectuées sur le site, une zone géographique approximative déduite de l’adresse IP, le type de navigateur et d’appareil, la source de la visite et des identifiants statistiques qui ne vous identifient pas directement. En cas de refus, seules des données agrégées limitées sont transmises, sans dépôt de témoins.',
         'Ces informations alimentent des rapports statistiques agrégés, dont la durée de conservation dépend des paramètres du compte Google Analytics. Nous ne les utilisons pas pour prendre des décisions individuelles affectant les visiteurs. Google peut traiter ces données dans d’autres pays, conformément à sa propre politique de confidentialité.',
         'Vous pouvez retirer ou modifier votre accord à tout moment via le lien « Paramètres des témoins » en bas de page. Lors d’un retrait ou d’un refus, Google cesse d’écrire des témoins d’analyse et revient aux signaux de mesure sans traceur ; seuls les témoins nécessaires au fonctionnement du site restent actifs.',
+        'En complément de Google, nous envoyons après votre accord des événements internes à une base d’analyse séparée pour mesurer les vues et clics d’annonces ainsi que la lecture des articles. L’événement contient le type d’événement, l’identifiant public du contenu, le chemin, la langue, le type d’appareil, la source de la visite et le pays approximatif. Il ne contient ni adresse IP ni agent utilisateur brut. L’identifiant visiteur quotidien est dérivé d’un secret côté serveur, change chaque jour et n’est jamais utilisé pour une décision individuelle.',
       ],
       bullets: [
         'Les pages consultées, leurs titres et le temps passé.',
@@ -49,6 +51,7 @@ export const privacy: InfoPageContent = {
         'Des données techniques agrégées : navigateur, appareil, système d’exploitation et source de la visite.',
         'Une localisation approximative, à l’échelle de la ville ou de la région, déduite de l’adresse IP.',
         'Des signaux de mesure sans témoins en cas de refus ou d’absence de choix, utilisés uniquement pour des statistiques agrégées.',
+        'Des événements internes de vues d’annonces, de clics et de lecture d’articles, uniquement après accord.',
       ],
       note: 'Certains outils de blocage de la publicité ou du suivi peuvent empêcher le chargement du conteneur ou de l’analyse. Les chiffres de fréquentation doivent donc être lus comme un indicateur comparatif, et non comme une valeur absolue.',
     },
@@ -72,6 +75,7 @@ export const privacy: InfoPageContent = {
         'Données des comptes éditoriaux : pendant toute la durée de vie du compte actif.',
         'Newsletter : jusqu’au désabonnement, une fois le service activé.',
         'Données Google Analytics : selon la durée de conservation configurée dans le compte d’analyse.',
+        'Événements de mesure interne : conservés dans une base séparée aussi longtemps qu’ils servent à produire des rapports agrégés, sans usage décisionnel individuel.',
       ],
     },
     {
@@ -84,6 +88,7 @@ export const privacy: InfoPageContent = {
         'Cloudflare R2 pour le stockage des images et médias.',
         'Sentry pour la surveillance des erreurs et des performances.',
         'Google / Google Tag Manager et Google Analytics 4 pour la diffusion des balises d’audience.',
+        'Une base d’analyse séparée pour recevoir les événements internes après accord.',
         'Le fournisseur de messagerie lorsque nous répondons à vos messages ou activons la newsletter.',
       ],
     },

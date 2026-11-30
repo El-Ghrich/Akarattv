@@ -61,9 +61,10 @@ export const Media: CollectionConfig = {
 
       return (doc.url as null | string | undefined) ?? null
     },
-    // Raster formats only. SVG is excluded because sharp cannot rasterise it,
-    // so it would skip resizing and reach the CDN unprocessed.
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    // Raster formats only. SVG is excluded because it can carry scripts and
+    // sharp cannot rasterise it, so it would skip resizing. GIF is allowed for
+    // animated ad creatives; Payload stores the original bytes untouched.
+    mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
     /**
      * The original is stored exactly as uploaded. Admin uploads go straight
      * from the browser to R2 (`clientUploads`), so the server never receives

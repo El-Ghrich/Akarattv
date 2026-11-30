@@ -24,6 +24,7 @@ let advertiserID: ID | undefined
 let categoryID: ID | undefined
 let otherCategoryID: ID | undefined
 let mediaID: ID | undefined
+let frenchOnlyMediaID: ID | undefined
 let adIDs: ID[] = []
 
 const delivery = (overrides: Record<string, unknown> = {}) => ({
@@ -87,6 +88,10 @@ beforeAll(async () => {
     collection: 'media',
     where: { filename: { equals: 'delivery-ad.png' } },
   })
+  await payload.delete({
+    collection: 'media',
+    where: { filename: { equals: 'delivery-ad-french-only.png' } },
+  })
 
   const advertiser = await payload.create({
     collection: 'advertisers',
@@ -130,6 +135,19 @@ beforeAll(async () => {
     locale: 'fr',
   })
   mediaID = media.id
+
+  const frenchOnly = await payload.create({
+    collection: 'media',
+    data: { alt: 'French only ad' },
+    file: {
+      data: creative,
+      mimetype: 'image/png',
+      name: 'delivery-ad-french-only.png',
+      size: creative.length,
+    },
+    locale: 'fr',
+  })
+  frenchOnlyMediaID = frenchOnly.id
 }, 60_000)
 
 afterEach(async () => {
@@ -141,6 +159,9 @@ afterEach(async () => {
 
 afterAll(async () => {
   if (mediaID !== undefined) await payload.delete({ collection: 'media', id: mediaID })
+  if (frenchOnlyMediaID !== undefined) {
+    await payload.delete({ collection: 'media', id: frenchOnlyMediaID })
+  }
   if (categoryID !== undefined) await payload.delete({ collection: 'categories', id: categoryID })
   if (otherCategoryID !== undefined) {
     await payload.delete({ collection: 'categories', id: otherCategoryID })
@@ -155,6 +176,33 @@ describe('eligible ad query on a migrated database', () => {
     const active = await createAd()
 
     expect(await eligibleIDs()).toContain(active.id)
+  })
+
+  it('delivers an ad with only one creative when the slot shape is shared', async () => {
+    const single = await createAd({ creatives: { desktopCreative: mediaID, mobileCreative: undefined } })
+
+    expect(await eligibleIDs()).toContain(single.id)
+  })
+
+  it('delivers an ad whose creative alt text exists only in another locale', async () => {
+    const frenchOnly = await createAd({
+      creatives: {
+        desktopCreative: frenchOnlyMediaID,
+        mobileCreative: frenchOnlyMediaID,
+      },
+    })
+
+    const ads = await getEligibleAds(
+      { locale: 'ar', slot: SLOT },
+      { now: NOW, payload: payload as never },
+    )
+    const delivered = ads.find((ad) => ad.id === frenchOnly.id)
+
+    expect(delivered).toBeDefined()
+    expect(delivered).toMatchObject({
+      desktopAlt: 'French only ad',
+      mobileAlt: 'French only ad',
+    })
   })
 
   it('excludes draft and paused ads', async () => {

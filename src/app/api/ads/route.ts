@@ -7,6 +7,11 @@ import { AD_CACHE_CONTROL } from '@/features/ads/lib/adCache'
 import { getEligibleAds } from '@/features/ads/lib/adDelivery'
 import { isLocale, parseAdRequest } from '@/features/ads/lib/adRequest'
 import type { Locale } from '@/i18n/routing'
+import {
+  adminFieldErrors,
+  adminValidationBody,
+  isAdminValidationError,
+} from '@/shared/lib/adminErrors'
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const
 
@@ -165,15 +170,24 @@ export async function POST(request: Request): Promise<Response> {
       { status: 201, headers: NO_STORE },
     )
   } catch (error) {
-    const validation = error instanceof Error && error.name === 'ValidationError'
+    const validation = isAdminValidationError(error)
     const unauthorized = error instanceof Error && error.name === 'Forbidden'
-    console.log(error)
+
+    if (validation) {
+      return Response.json(
+        adminValidationBody({
+          details: adminFieldErrors(error),
+          fallbackMessage: 'Invalid ad data.',
+        }),
+        { status: 400, headers: NO_STORE },
+      )
+    }
+
+    if (!unauthorized) console.error('[api/ads] Unexpected creation error', error)
 
     return Response.json(
-      {
-        error: validation ? 'Invalid ad data.' : unauthorized ? 'Forbidden.' : 'Unable to create ad.',
-      },
-      { status: validation ? 400 : unauthorized ? 403 : 500, headers: NO_STORE },
+      { error: unauthorized ? 'Forbidden.' : 'Unable to create ad.' },
+      { status: unauthorized ? 403 : 500, headers: NO_STORE },
     )
   }
 }

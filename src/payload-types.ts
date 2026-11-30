@@ -414,9 +414,9 @@ export interface Ad {
       | 'mobile-bottom-bar'
       | 'popup';
   };
-  creatives: {
-    desktopCreative: number | Media;
-    mobileCreative: number | Media;
+  creatives?: {
+    desktopCreative?: (number | null) | Media;
+    mobileCreative?: (number | null) | Media;
   };
   delivery: {
     /**

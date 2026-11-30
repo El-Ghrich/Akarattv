@@ -101,7 +101,7 @@ export function ArticleView({
           {preview ? (
             <p
               className="mt-12 border-t border-line pt-4 text-meta text-ink-500"
-              dir="auto"
+              dir={locale === 'ar' ? 'rtl' : 'ltr'}
               suppressHydrationWarning
             >
               {content.meta.updated}: {updatedAt}

@@ -4,6 +4,7 @@ import { useTranslation } from '@payloadcms/ui'
 import { useCallback, useEffect, useState, type ChangeEvent } from 'react'
 
 import { ANSWER_COOKIE } from '@/features/auth/lib/loginCookies'
+import { readAdminError } from '@/shared/lib/adminErrors'
 
 type ChallengeResponse = {
   question: string
@@ -49,26 +50,29 @@ export function LoginChallenge() {
   const isArabic = i18n.language === 'ar'
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
-  const [failed, setFailed] = useState(false)
+  const [failureMessage, setFailureMessage] = useState<string | null>(null)
+  const fallbackMessage = isArabic
+    ? 'تعذّر تحميل سؤال التحقق. حدّث الصفحة.'
+    : 'Impossible de charger la vérification. Rechargez la page.'
 
   const refresh = useCallback(async () => {
-    setFailed(false)
+    setFailureMessage(null)
 
     try {
       const response = await fetch('/api/users/login-challenge', { cache: 'no-store' })
 
-      if (!response.ok) throw new Error('Challenge request failed')
+      if (!response.ok) throw new Error(await readAdminError(response, fallbackMessage))
 
       const data = (await response.json()) as ChallengeResponse
 
       setQuestion(data.question)
       setAnswer('')
       document.cookie = `${ANSWER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
-    } catch {
+    } catch (error) {
       setQuestion('')
-      setFailed(true)
+      setFailureMessage(error instanceof Error ? error.message : fallbackMessage)
     }
-  }, [])
+  }, [fallbackMessage])
 
   useEffect(() => {
     void refresh()
@@ -102,11 +106,9 @@ export function LoginChallenge() {
           {isArabic ? 'سؤال آخر' : 'Autre question'}
         </button>
       </div>
-      {failed ? (
+      {failureMessage ? (
         <p style={{ color: 'var(--theme-error-500)', fontSize: '12px', margin: '6px 0 0' }}>
-          {isArabic
-            ? 'تعذّر تحميل سؤال التحقق. حدّث الصفحة.'
-            : 'Impossible de charger la vérification. Rechargez la page.'}
+          {failureMessage}
         </p>
       ) : null}
     </div>

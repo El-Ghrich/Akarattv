@@ -54,9 +54,11 @@ const optionValues = (options: unknown) =>
 
 const mediaDoc = (overrides: Record<string, unknown> = {}) => ({
   alt: { ar: 'إعلان', fr: 'Publicité' },
+  filesize: 100 * 1024,
   height: 180,
   id: 1,
-  width: 1940,
+  mimeType: 'image/png',
+  width: 1456,
   ...overrides,
 })
 
@@ -154,14 +156,21 @@ describe('Ads collection', () => {
     expect(await resolveOptions(slot?.options)).toEqual(buildSlotOptions(adSlots))
   })
 
-  it('requires both creatives and points them at Media', () => {
+  it('keeps both creative uploads visible and optional in the schema', () => {
     for (const name of ['desktopCreative', 'mobileCreative']) {
       const creative = field(name)
 
-      expect(creative?.required).toBe(true)
+      expect(creative?.required).toBe(false)
       expect(creative?.relationTo).toBe('media')
       expect(typeof creative?.validate).toBe('function')
     }
+  })
+
+  it('shows a creative checklist under the creatives group', () => {
+    expect(group('creatives')?.admin?.components?.Description).toBeDefined()
+    expect(JSON.stringify(group('creatives')?.admin?.components?.Description)).toMatch(
+      /Checklist/i,
+    )
   })
 
   it('validates a creative relation against its slot and Media document', async () => {
@@ -170,12 +179,12 @@ describe('Ads collection', () => {
 
     await expect(desktop?.validate?.(1, valid)).resolves.toBe(true)
 
-    const wrongSize = validateArgs(
-      { slot: 'top-banner' },
-      mediaDoc({ height: 90, width: 970 }),
+    const wrongRatio = validateArgs(
+      { slot: 'in-article-1' },
+      mediaDoc({ height: 600, width: 800 }),
     )
-    await expect(desktop?.validate?.(1, wrongSize)).resolves.toEqual(
-      expect.stringContaining('1940'),
+    await expect(desktop?.validate?.(1, wrongRatio)).resolves.toEqual(
+      expect.stringContaining('6:5'),
     )
 
     for (const alt of [{ ar: 'إعلان' }, { fr: 'Publicité' }]) {
@@ -193,15 +202,62 @@ describe('Ads collection', () => {
     )
   })
 
-  it('reads the slot from the identity group when validating creatives', async () => {
+  it('validates creative file type and weight', async () => {
     const desktop = field('desktopCreative')
-    const wrongSize = validateArgs(
-      { identity: { slot: 'top-banner' } },
-      mediaDoc({ height: 90, width: 970 }),
+
+    const oversized = validateArgs(
+      { slot: 'top-banner' },
+      mediaDoc({ filesize: 501 * 1024 }),
+    )
+    await expect(desktop?.validate?.(1, oversized)).resolves.toEqual(
+      expect.stringContaining('500 KB'),
     )
 
-    await expect(desktop?.validate?.(1, wrongSize)).resolves.toEqual(
-      expect.stringContaining('1940'),
+    const svg = validateArgs(
+      { slot: 'top-banner' },
+      mediaDoc({ mimeType: 'image/svg+xml' }),
+    )
+    await expect(desktop?.validate?.(1, svg)).resolves.toEqual(expect.stringMatching(/svg/i))
+
+    const popupGif = validateArgs(
+      { slot: 'popup' },
+      mediaDoc({ filesize: 1024 * 1024, height: 1000, mimeType: 'image/gif', width: 800 }),
+    )
+    await expect(desktop?.validate?.(1, popupGif)).resolves.toBe(true)
+  })
+
+  it('reads the slot from the identity group when validating creatives', async () => {
+    const desktop = field('desktopCreative')
+    const wrongRatio = validateArgs(
+      { identity: { slot: 'in-article-1' } },
+      mediaDoc({ height: 600, width: 800 }),
+    )
+
+    await expect(desktop?.validate?.(1, wrongRatio)).resolves.toEqual(
+      expect.stringContaining('6:5'),
+    )
+  })
+
+  it('enforces only the creative breakpoints required by the selected slot', async () => {
+    const slot = field('slot')
+    const validateSlot = (slotKey: string, creatives: Record<string, unknown>) =>
+      resolved(
+        slot?.validate?.(slotKey, {
+          data: { creatives, identity: { slot: slotKey } },
+          siblingData: { slot: slotKey },
+        }),
+      )
+
+    await expect(validateSlot('in-article-1', { desktopCreative: 1 })).resolves.toBe(true)
+    await expect(validateSlot('mobile-bottom-bar', { mobileCreative: 1 })).resolves.toBe(true)
+    await expect(
+      validateSlot('top-banner', { desktopCreative: 1, mobileCreative: 2 }),
+    ).resolves.toBe(true)
+    await expect(validateSlot('top-banner', { desktopCreative: 1 })).resolves.toEqual(
+      expect.stringMatching(/mobile/i),
+    )
+    await expect(validateSlot('not-a-real-slot', {})).resolves.toEqual(
+      expect.stringMatching(/valid ad slot/i),
     )
   })
 

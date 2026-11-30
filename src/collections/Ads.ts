@@ -2,9 +2,11 @@ import type { CollectionConfig, Validate } from 'payload'
 
 import { isAdmin, isAdminOrEditor } from '@/access'
 import { adSlots, type AdSlotKey } from '@/features/ads/content/adsRegistry'
+import { requiredBreakpoints } from '@/features/ads/lib/adCreativeRequirements'
 import {
   isAdSlotKey,
   validateCreativeAlt,
+  validateCreativeFile,
   validateCreativeSize,
   type CreativeBreakpoint,
 } from '@/features/ads/lib/adCreativeValidation'
@@ -48,16 +50,45 @@ const creativeValidator =
     if (typeof findByID !== 'function') return true
 
     const media = asRecord(await findByID({ collection: 'media', id, locale: 'all' }))
+    const slot = adSlots[slotKey as AdSlotKey]
     const altResult = validateCreativeAlt(media.alt)
     if (altResult !== true) return altResult
 
-    return validateCreativeSize({
+    const sizeResult = validateCreativeSize({
       breakpoint,
       height: media.height,
-      slot: adSlots[slotKey as AdSlotKey],
+      slot,
       width: media.width,
     })
+    if (sizeResult !== true) return sizeResult
+
+    return validateCreativeFile({
+      breakpoint,
+      filesize: media.filesize,
+      mimeType: media.mimeType,
+      slot,
+    })
   }
+
+/**
+ * Field-level validators only run when a relation is present. The slot field
+ * carries the conditional requirement so an ad cannot be published with a
+ * missing creative for a breakpoint the registry actually uses.
+ */
+const validateRequiredCreatives: Validate = (value, options) => {
+  if (!isAdSlotKey(value)) return 'Choose a valid ad slot.'
+
+  const data = { ...asRecord(options.data), ...asRecord(options.siblingData) }
+  const creatives = asRecord(data.creatives)
+  const slot = adSlots[value]
+  const missing = requiredBreakpoints(slot).filter(
+    (breakpoint) => relationID(creatives[`${breakpoint}Creative`]) === undefined,
+  )
+
+  if (missing.length === 0) return true
+
+  return `${slot.label.en} needs a ${missing.join(' and ')} creative.`
+}
 
 const validateEndDate: Validate = (value, options) => {
   const data = { ...asRecord(options.data), ...asRecord(options.siblingData) }
@@ -144,6 +175,7 @@ export const Ads: CollectionConfig = {
           required: true,
           label: l('Slot', 'Emplacement', 'الموضع'),
           options: buildSlotOptions(adSlots),
+          validate: validateRequiredCreatives,
           admin: {
             components: {
               Description: '@/features/ads/components/AdSlotHelp#AdSlotHelp',
@@ -156,22 +188,37 @@ export const Ads: CollectionConfig = {
       type: 'group',
       name: 'creatives',
       label: l('Creatives', 'Créatives', 'المواد الإعلانية'),
+      admin: {
+        components: {
+          Description: '@/features/ads/components/AdCreativeChecklist#AdCreativeChecklist',
+        },
+      },
       fields: [
         {
           name: 'desktopCreative',
           type: 'upload',
           relationTo: 'media',
-          required: true,
+          required: false,
           label: l('Desktop creative', 'Créative desktop', 'المادة الإعلانية لسطح المكتب'),
           validate: creativeValidator('desktop'),
+          admin: {
+            components: {
+              Description: '@/features/ads/components/AdCreativeDescription#DesktopCreativeDescription',
+            },
+          },
         },
         {
           name: 'mobileCreative',
           type: 'upload',
           relationTo: 'media',
-          required: true,
+          required: false,
           label: l('Mobile creative', 'Créative mobile', 'المادة الإعلانية للجوال'),
           validate: creativeValidator('mobile'),
+          admin: {
+            components: {
+              Description: '@/features/ads/components/AdCreativeDescription#MobileCreativeDescription',
+            },
+          },
         },
       ],
     },

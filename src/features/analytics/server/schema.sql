@@ -1,0 +1,28 @@
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_type text NOT NULL,
+  occurred_at timestamptz NOT NULL,
+  entity_type text NOT NULL,
+  entity_id text NOT NULL,
+  slot text,
+  page_path text NOT NULL,
+  locale text NOT NULL,
+  device_class text NOT NULL,
+  referrer_type text NOT NULL,
+  visitor_hash text NOT NULL,
+  event_country text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS analytics_events_type_entity_time_idx
+  ON analytics_events (event_type, entity_id, occurred_at DESC);
+
+CREATE INDEX IF NOT EXISTS analytics_events_time_idx
+  ON analytics_events (occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS analytics_rate_limits (
+  ip_hash text PRIMARY KEY,
+  window_start timestamptz NOT NULL,
+  event_count integer NOT NULL DEFAULT 0,
+  blocked_until timestamptz
+);

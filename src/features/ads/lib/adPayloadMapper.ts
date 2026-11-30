@@ -6,12 +6,12 @@ import { validateHttpsUrl } from './adUrlValidation'
 /** The only ad fields a browser is allowed to see. */
 export type PublicAd = {
   id: number
-  desktopAlt: string
-  desktopImageUrl: string
+  desktopAlt?: string
+  desktopImageUrl?: string
   label: string
   link: string
-  mobileAlt: string
-  mobileImageUrl: string
+  mobileAlt?: string
+  mobileImageUrl?: string
   weight: number
 }
 
@@ -66,8 +66,7 @@ export function toPublicAd(doc: unknown, locale: Locale): PublicAd | null {
 
   if (
     typeof id !== 'number' ||
-    !desktop ||
-    !mobile ||
+    (!desktop && !mobile) ||
     typeof link !== 'string' ||
     validateHttpsUrl(link) !== true ||
     typeof weight !== 'number' ||
@@ -79,12 +78,10 @@ export function toPublicAd(doc: unknown, locale: Locale): PublicAd | null {
 
   return {
     id,
-    desktopAlt: desktop.alt,
-    desktopImageUrl: desktop.url,
+    ...(desktop ? { desktopAlt: desktop.alt, desktopImageUrl: desktop.url } : {}),
     label,
     link,
-    mobileAlt: mobile.alt,
-    mobileImageUrl: mobile.url,
+    ...(mobile ? { mobileAlt: mobile.alt, mobileImageUrl: mobile.url } : {}),
     weight,
   }
 }

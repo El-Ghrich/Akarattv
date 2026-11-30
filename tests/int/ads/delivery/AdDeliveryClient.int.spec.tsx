@@ -76,6 +76,78 @@ describe('client-side ad delivery', () => {
     expect(source?.getAttribute('media')).toBeTruthy()
   })
 
+  it('renders a desktop-only creative without a mobile source', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ads: [
+          {
+            id: 7,
+            desktopAlt: 'Desktop only',
+            desktopImageUrl: 'https://cdn.example.com/desktop-only.webp',
+            label: 'Ad',
+            link: 'https://example.com/offers',
+            weight: 1,
+          },
+        ],
+      }),
+    )
+
+    const { container } = render(<AdDeliveryClient locale="fr" slot={SLOT} />)
+    await screen.findByRole('link')
+
+    const image = container.querySelector('img')
+
+    expect(image?.getAttribute('src')).toBe('https://cdn.example.com/desktop-only.webp')
+    expect(image?.getAttribute('alt')).toBe('Desktop only')
+    expect(container.querySelector('source')).toBeNull()
+  })
+
+  it('renders a mobile-only creative as the fallback image', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ads: [
+          {
+            id: 8,
+            label: 'Ad',
+            link: 'https://example.com/offers',
+            mobileAlt: 'Mobile only',
+            mobileImageUrl: 'https://cdn.example.com/mobile-only.webp',
+            weight: 1,
+          },
+        ],
+      }),
+    )
+
+    const { container } = render(<AdDeliveryClient locale="fr" slot={SLOT} />)
+    await screen.findByRole('link')
+
+    const image = container.querySelector('img')
+
+    expect(image?.getAttribute('src')).toBe('https://cdn.example.com/mobile-only.webp')
+    expect(image?.getAttribute('alt')).toBe('Mobile only')
+    expect(container.querySelector('source')).toBeNull()
+  })
+
+  it('ignores a malformed ad with no creative at all', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        ads: [
+          {
+            id: 9,
+            label: 'Ad',
+            link: 'https://example.com/offers',
+            weight: 1,
+          },
+        ],
+      }),
+    )
+
+    const { container } = render(<AdDeliveryClient locale="fr" slot={SLOT} />)
+
+    await waitFor(() => expect(stateOf(container)).toBe('empty'))
+    expect(container.querySelector('img')).toBeNull()
+  })
+
   it('ignores private fields present in a malformed API response', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

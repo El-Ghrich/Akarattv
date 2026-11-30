@@ -2,15 +2,28 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PUBLIC_AD, SLOT } from './fixtures'
 
-const { getEligibleAds, getPayload, auth, create } = vi.hoisted(() => ({
-  getEligibleAds: vi.fn(),
-  getPayload: vi.fn(),
-  auth: vi.fn(),
-  create: vi.fn(),
-}))
+const { getEligibleAds, getPayload, auth, create, ValidationError } = vi.hoisted(() => {
+  class ValidationError extends Error {
+    data: { errors?: Array<{ message: string; path: string }> }
+
+    constructor(results: { errors?: Array<{ message: string; path: string }> }) {
+      super('The following fields are invalid: delivery.endDate')
+      this.data = results
+      this.name = 'ValidationError'
+    }
+  }
+
+  return {
+    getEligibleAds: vi.fn(),
+    getPayload: vi.fn(),
+    auth: vi.fn(),
+    create: vi.fn(),
+    ValidationError,
+  }
+})
 
 vi.mock('@/features/ads/lib/adDelivery', () => ({ getEligibleAds }))
-vi.mock('payload', () => ({ getPayload }))
+vi.mock('payload', () => ({ getPayload, ValidationError }))
 vi.mock('@/payload.config', () => ({ default: {} }))
 
 import * as route from '@/app/api/ads/route'
@@ -269,14 +282,56 @@ describe('authenticated ad creation route', () => {
     expect(create).not.toHaveBeenCalled()
   })
 
-  it('maps Payload validation errors to a client error without leaking details', async () => {
+  it('returns every Payload field error with its path and message', async () => {
     auth.mockResolvedValue({ user: editor })
-    create.mockRejectedValue(Object.assign(new Error('secret schema details'), { name: 'ValidationError' }))
+    create.mockRejectedValue(
+      new ValidationError({
+        errors: [
+          { message: 'End date must be after start date.', path: 'delivery.endDate' },
+          { message: 'Choose a valid ad slot.', path: 'identity.slot' },
+        ],
+      }),
+    )
 
     const response = await route.POST(post(adData))
+    const body = await response.json()
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'Invalid ad data.' })
+    expect(body.details).toEqual([
+      { field: 'delivery.endDate', message: 'End date must be after start date.' },
+      { field: 'identity.slot', message: 'Choose a valid ad slot.' },
+    ])
+    expect(body.error).toContain('delivery.endDate: End date must be after start date.')
+    expect(body.error).toContain('identity.slot: Choose a valid ad slot.')
+    expect(body.errors).toEqual([
+      {
+        data: {
+          errors: [
+            {
+              message: 'delivery.endDate: End date must be after start date.',
+              path: 'delivery.endDate',
+            },
+            { message: 'identity.slot: Choose a valid ad slot.', path: 'identity.slot' },
+          ],
+        },
+        message: body.error,
+      },
+    ])
+  })
+
+  it('keeps a validation fallback when Payload reports no field errors', async () => {
+    auth.mockResolvedValue({ user: editor })
+    create.mockRejectedValue(new ValidationError({}))
+
+    const response = await route.POST(post(adData))
+    const body = await response.json()
+
+    expect(response.status).toBe(400)
+    expect(body).toEqual({
+      details: [],
+      error: 'Invalid ad data.',
+      errors: [{ message: 'Invalid ad data.' }],
+    })
   })
 
   it('does not leak unexpected creation errors', async () => {

@@ -46,6 +46,7 @@ import { RelatedArticleBlock } from './blocks/RelatedArticleBlock'
 import { YouTubeBlock } from './blocks/YouTubeBlock'
 import { InfoBoxBlock } from './blocks/InfoBoxBlock'
 import { isAdmin, isAdminOrEditor } from './access'
+import { adminErrorHook } from './shared/lib/adminErrorHook'
 import { revalidationTags } from './shared/lib/cacheTags'
 import { l } from './shared/lib/labels'
 import { revalidateContent } from './shared/lib/revalidate'
@@ -180,6 +181,12 @@ export default buildConfig({
     ...(process.env.PAYLOAD_JOBS_AUTORUN === 'true' ? { autoRun: [{ cron: '* * * * *' }] } : {}),
   },
   sharp,
+  hooks: {
+    // Payload already formats field validation errors for its forms. This hook
+    // adds the same readability to unexpected failures for signed-in editors
+    // without exposing internals to anonymous REST callers.
+    afterError: [adminErrorHook],
+  },
   plugins: [
     s3Storage({
       enabled: r2Enabled,

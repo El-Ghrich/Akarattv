@@ -35,6 +35,12 @@ const DAY = 24 * 60 * 60 * 1000
 const PASSWORD = 'AdsCreateTest1!'
 const VALID_MEDIA_NAME = `ads-create-valid-${RUN}.png`
 const WRONG_SIZE_MEDIA_NAME = `ads-create-wrong-size-${RUN}.png`
+const SCALED_MEDIA_NAME = `ads-create-scaled-${RUN}.png`
+const TOO_SMALL_MEDIA_NAME = `ads-create-too-small-${RUN}.png`
+const OVERSIZED_MEDIA_NAME = `ads-create-oversized-${RUN}.png`
+const TOP_DESKTOP_MEDIA_NAME = `ads-create-top-desktop-${RUN}.png`
+const TOP_MOBILE_MEDIA_NAME = `ads-create-top-mobile-${RUN}.png`
+const BOTTOM_BAR_MEDIA_NAME = `ads-create-bottom-bar-${RUN}.png`
 
 let payload: LocalPayload
 let adminUser: TestUser
@@ -42,6 +48,12 @@ let editorUser: TestUser
 let advertiserID: ID | undefined
 let validCreativeID: ID | undefined
 let wrongSizeCreativeID: ID | undefined
+let scaledCreativeID: ID | undefined
+let tooSmallCreativeID: ID | undefined
+let oversizedCreativeID: ID | undefined
+let topDesktopCreativeID: ID | undefined
+let topMobileCreativeID: ID | undefined
+let bottomBarCreativeID: ID | undefined
 let arabicOnlyCreativeID: ID | undefined
 let frenchOnlyCreativeID: ID | undefined
 const mediaIDs: ID[] = []
@@ -101,9 +113,16 @@ const createMedia = async (
   width: number,
   height: number,
   alt: MediaAlt = { ar: 'صورة إعلان', fr: 'Publicité d’essai' },
+  noisy = false,
 ) => {
   const buffer = await sharp({
-    create: { width, height, channels: 3, background: '#ffffff' },
+    create: {
+      width,
+      height,
+      channels: 3,
+      background: '#ffffff',
+      ...(noisy ? { noise: { type: 'gaussian' as const, mean: 0, sigma: 60 } } : {}),
+    },
   })
     .png()
     .toBuffer()
@@ -187,11 +206,49 @@ const postAd = async (data: RecordData, user?: TestUser, query = '') => {
   return { body, response }
 }
 
-const expectBadAd = async (name: string, data: RecordData, user: TestUser = editorUser) => {
+const expectBadAd = async (
+  name: string,
+  data: RecordData,
+  user: TestUser = editorUser,
+  expected?: { field: string; message: unknown },
+) => {
   const { body, response } = await postAd(data, user)
+  const details = body.details
+  const payloadErrors = body.errors
 
   expect(response.status).toBe(400)
-  expect(body).toEqual({ error: 'Invalid ad data.' })
+  expect(typeof body.error).toBe('string')
+  expect(body.error).toContain('Invalid ad data:')
+  expect(Array.isArray(details)).toBe(true)
+  expect((details as unknown[]).length).toBeGreaterThan(0)
+  expect(Array.isArray(payloadErrors)).toBe(true)
+  expect(asRecord((payloadErrors as unknown[])[0]).message).toBe(body.error)
+
+  for (const detail of details as Array<RecordData>) {
+    expect(typeof detail.field).toBe('string')
+    expect(typeof detail.message).toBe('string')
+    expect((detail.message as string).length).toBeGreaterThan(0)
+    expect(body.error).toContain(`${detail.field}: ${detail.message}`)
+    expect(asRecord((payloadErrors as unknown[])[0]).data).toEqual(
+      expect.objectContaining({
+        errors: expect.arrayContaining([
+          expect.objectContaining({
+            message: `${detail.field}: ${detail.message}`,
+            path: detail.field,
+          }),
+        ]),
+      }),
+    )
+  }
+
+  if (expected) {
+    expect(details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: expected.field, message: expected.message }),
+      ]),
+    )
+  }
+
   expect(response.headers.get('cache-control')).toBe('no-store')
 
   const found = await payload.find({
@@ -216,9 +273,15 @@ beforeAll(async () => {
   })
   advertiserID = advertiser.id
 
-  // in-article-1 asks for 600 × 500 creatives at 2x its display size.
+  // in-article-1 asks for a 6:5 image at least 600px wide.
   validCreativeID = (await createMedia(VALID_MEDIA_NAME, 600, 500)).id
-  wrongSizeCreativeID = (await createMedia(WRONG_SIZE_MEDIA_NAME, 300, 250)).id
+  wrongSizeCreativeID = (await createMedia(WRONG_SIZE_MEDIA_NAME, 800, 600)).id
+  scaledCreativeID = (await createMedia(SCALED_MEDIA_NAME, 900, 750)).id
+  tooSmallCreativeID = (await createMedia(TOO_SMALL_MEDIA_NAME, 500, 417)).id
+  oversizedCreativeID = (await createMedia(OVERSIZED_MEDIA_NAME, 600, 500, undefined, true)).id
+  topDesktopCreativeID = (await createMedia(TOP_DESKTOP_MEDIA_NAME, 1456, 180)).id
+  topMobileCreativeID = (await createMedia(TOP_MOBILE_MEDIA_NAME, 640, 200)).id
+  bottomBarCreativeID = (await createMedia(BOTTOM_BAR_MEDIA_NAME, 640, 100)).id
   arabicOnlyCreativeID = (
     await createMedia(`ads-create-ar-alt-${RUN}.png`, 600, 500, { ar: 'إعلان عربي فقط' })
   ).id
@@ -415,6 +478,7 @@ describe('ad creation through the real /api/ads POST route', () => {
       name,
       adData(name, { delivery: { destinationUrl: 'http://example.com/offers' } }),
       adminUser,
+      { field: 'delivery.destinationUrl', message: 'Destination URL must use HTTPS.' },
     )
   })
 
@@ -429,6 +493,8 @@ describe('ad creation through the real /api/ads POST route', () => {
           startDate: new Date(Date.now()).toISOString(),
         },
       }),
+      editorUser,
+      { field: 'delivery.endDate', message: 'End date must be after start date.' },
     )
   })
 
@@ -436,14 +502,20 @@ describe('ad creation through the real /api/ads POST route', () => {
     for (const [index, weight] of [0, 1.5].entries()) {
       const name = nameFor(`bad-weight-${index}`)
 
-      await expectBadAd(name, adData(name, { delivery: { weight } }))
+      await expectBadAd(name, adData(name, { delivery: { weight } }), editorUser, {
+        field: 'delivery.weight',
+        message: 'Weight must be a positive integer.',
+      })
     }
   })
 
   it('rejects an unknown slot', async () => {
     const name = nameFor('unknown-slot')
 
-    await expectBadAd(name, adData(name, { identity: { slot: 'not-a-real-slot' } }))
+    await expectBadAd(name, adData(name, { identity: { slot: 'not-a-real-slot' } }), editorUser, {
+      field: 'identity.slot',
+      message: 'Choose a valid ad slot.',
+    })
   })
 
   it('rejects a missing internal name', async () => {
@@ -460,8 +532,8 @@ describe('ad creation through the real /api/ads POST route', () => {
     await expectBadAd(name, adData(name, { identity: { advertiser: undefined } }))
   })
 
-  it('rejects a creative that is the wrong size for the slot', async () => {
-    const name = nameFor('wrong-creative-size')
+  it('rejects a creative that is the wrong ratio for the slot', async () => {
+    const name = nameFor('wrong-creative-ratio')
 
     await expectBadAd(
       name,
@@ -471,6 +543,114 @@ describe('ad creation through the real /api/ads POST route', () => {
           mobileCreative: wrongSizeCreativeID,
         },
       }),
+      editorUser,
+      {
+        field: 'creatives.desktopCreative',
+        message: expect.stringContaining('needs a 6:5 image'),
+      },
     )
+  })
+
+  it('rejects a correctly shaped creative below the minimum width', async () => {
+    const name = nameFor('too-small-creative')
+
+    await expectBadAd(
+      name,
+      adData(name, {
+        creatives: {
+          desktopCreative: tooSmallCreativeID,
+          mobileCreative: tooSmallCreativeID,
+        },
+      }),
+    )
+  })
+
+  it('accepts a higher-resolution creative with the same ratio', async () => {
+    const name = nameFor('scaled-creative')
+    const { response } = await postAd(
+      adData(name, {
+        creatives: {
+          desktopCreative: scaledCreativeID,
+          mobileCreative: scaledCreativeID,
+        },
+      }),
+      editorUser,
+    )
+
+    expect(response.status).toBe(201)
+  })
+
+  it('does not require a duplicate mobile creative for a same-shape slot', async () => {
+    const name = nameFor('one-creative')
+    const { response } = await postAd(
+      adData(name, {
+        creatives: {
+          desktopCreative: validCreativeID,
+          mobileCreative: undefined,
+        },
+      }),
+      editorUser,
+    )
+
+    expect(response.status).toBe(201)
+  })
+
+  it('rejects a creative above the banner weight cap', async () => {
+    const name = nameFor('oversized-creative')
+
+    await expectBadAd(
+      name,
+      adData(name, {
+        creatives: {
+          desktopCreative: oversizedCreativeID,
+          mobileCreative: oversizedCreativeID,
+        },
+      }),
+    )
+  })
+
+  it('requires both creatives when the slot shapes differ', async () => {
+    const missingMobile = nameFor('top-banner-missing-mobile')
+
+    await expectBadAd(
+      missingMobile,
+      adData(missingMobile, {
+        creatives: {
+          desktopCreative: topDesktopCreativeID,
+          mobileCreative: undefined,
+        },
+        identity: { advertiser: advertiserID, slot: 'top-banner', status: 'active' },
+      }),
+    )
+
+    const complete = nameFor('top-banner-complete')
+    const { response } = await postAd(
+      adData(complete, {
+        creatives: {
+          desktopCreative: topDesktopCreativeID,
+          mobileCreative: topMobileCreativeID,
+        },
+        identity: { advertiser: advertiserID, slot: 'top-banner', status: 'active' },
+      }),
+      editorUser,
+    )
+
+    expect(response.status).toBe(201)
+  })
+
+  it('requires only the mobile creative for a mobile-only slot', async () => {
+    const name = nameFor('mobile-bottom-bar')
+    const { response } = await postAd(
+      adData(name, {
+        creatives: {
+          desktopCreative: undefined,
+          mobileCreative: bottomBarCreativeID,
+        },
+        identity: { advertiser: advertiserID, slot: 'mobile-bottom-bar', status: 'active' },
+      }),
+      editorUser,
+    )
+
+    expect(response.status).toBe(201)
   })
 })

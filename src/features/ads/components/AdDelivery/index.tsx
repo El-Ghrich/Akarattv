@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { AdSlotKey } from '@/features/ads/content/adsRegistry'
+import { trackAdClick, trackAdView } from '@/features/analytics/client/track'
+import { useAnalyticsConsent } from '@/features/analytics/client/useAnalyticsConsent'
 import type { Locale } from '@/i18n/routing'
 import { buildAdRequestUrl } from '@/features/ads/lib/adRequest'
 import type { PublicAd } from '@/features/ads/lib/adPayloadMapper'
@@ -64,8 +66,11 @@ export function AdDeliveryClient({
 }: AdDeliveryClientProps) {
   const [ad, setAd] = useState<PublicAd | null>(null)
   const [state, setState] = useState<AdState>('loading')
+  const creativeRef = useRef<HTMLDivElement | null>(null)
+  const analyticsEnabled = useAnalyticsConsent()
   const emptyState: AdState = houseAd ? 'house' : 'empty'
   const dir = locale === 'ar' ? 'rtl' : 'ltr'
+  const adId = ad?.id
 
   useEffect(() => {
     const controller = new AbortController()
@@ -106,6 +111,33 @@ export function AdDeliveryClient({
     }
   }, [category, emptyState, locale, slot])
 
+  useEffect(() => {
+    if (!analyticsEnabled || adId === undefined || state !== 'loaded') return
+
+    const node = creativeRef.current
+    if (!node) return
+
+    const view = () => trackAdView({ adId, locale, slot })
+
+    if (typeof IntersectionObserver === 'undefined') {
+      view()
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+
+        observer.disconnect()
+        view()
+      },
+      { threshold: 0.25 },
+    )
+    observer.observe(node)
+
+    return () => observer.disconnect()
+  }, [adId, analyticsEnabled, locale, slot, state])
+
   if (state === 'loaded' && ad) {
     const desktop =
       ad.desktopImageUrl && ad.desktopAlt
@@ -117,10 +149,13 @@ export function AdDeliveryClient({
 
     if (image) {
       return (
-        <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale}>
+        <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale} ref={creativeRef}>
           <a
             className="ad-delivery__link"
             href={ad.link}
+            onClick={() => {
+              if (analyticsEnabled) trackAdClick({ adId: ad.id, locale, slot })
+            }}
             rel="sponsored noopener"
             target="_blank"
           >

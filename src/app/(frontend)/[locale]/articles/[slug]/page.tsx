@@ -8,6 +8,7 @@ import React from 'react'
 
 import config from '@/payload.config'
 import { ArticleView } from '@/features/articles/components/ArticleView'
+import { ArticleViewTracker } from '@/features/analytics/components/ArticleViewTracker'
 import { JsonLd } from '@/features/seo/components/JsonLd'
 import { LiveArticle } from '@/features/articles/components/LiveArticle'
 import { getPathname } from '@/i18n/navigation'
@@ -152,13 +153,20 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
           shareUrl={shareUrl}
         />
       ) : (
-        <ArticleView
-          article={article}
-          latest={latest}
-          locale={locale}
-          showAdSlots={showAdSlots}
-          shareUrl={shareUrl}
-        />
+        <>
+          <ArticleViewTracker
+            articleId={String(article.id)}
+            locale={locale}
+            pagePath={`/${locale}${path}`}
+          />
+          <ArticleView
+            article={article}
+            latest={latest}
+            locale={locale}
+            showAdSlots={showAdSlots}
+            shareUrl={shareUrl}
+          />
+        </>
       )}
     </main>
   )

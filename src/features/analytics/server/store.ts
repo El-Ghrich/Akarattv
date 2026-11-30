@@ -1,6 +1,11 @@
 import { Pool } from 'pg'
 
-import type { AnalyticsEventRow, AnalyticsStore, ConsumeRateLimitArgs } from '../types'
+import type {
+  AnalyticsEventRow,
+  AnalyticsStore,
+  ClaimClickArgs,
+  ConsumeRateLimitArgs,
+} from '../types'
 import { analyticsSchemaName } from './identifiers'
 
 let sharedPool: Pool | undefined
@@ -43,6 +48,7 @@ export function createAnalyticsStore(
   const { quoted } = analyticsSchemaName(schema)
   const eventsTable = `${quoted}.analytics_events`
   const limitsTable = `${quoted}.analytics_rate_limits`
+  const claimsTable = `${quoted}.analytics_click_claims`
 
   const columns = [
     'event_type',
@@ -134,6 +140,27 @@ export function createAnalyticsStore(
 
       return result.rows[0]?.allowed === true
     },
+
+    async claimClick({
+      dedupeMs = 5_000,
+      entityId,
+      now,
+      slot,
+      visitorHash,
+    }: ClaimClickArgs): Promise<boolean> {
+      const result = await pool.query<{ claimed: boolean }>(
+        `INSERT INTO ${claimsTable} AS claim
+           (visitor_hash, entity_id, slot, claimed_at)
+          VALUES ($1, $2, $3, $4)
+          ON CONFLICT (visitor_hash, entity_id, slot) DO UPDATE
+            SET claimed_at = EXCLUDED.claimed_at
+          WHERE claim.claimed_at <= $4 - make_interval(secs => $5::double precision / 1000)
+          RETURNING true AS claimed`,
+        [visitorHash, entityId, slot, now, dedupeMs],
+      )
+
+      return result.rows[0]?.claimed === true
+    },
   }
 }
 
@@ -143,4 +170,5 @@ const getDefaultStore = (): AnalyticsStore => createAnalyticsStore(analyticsPool
 export const analyticsStore: AnalyticsStore = {
   writeEvents: (events) => getDefaultStore().writeEvents(events),
   consumeRateLimit: (args) => getDefaultStore().consumeRateLimit(args),
+  claimClick: (args) => getDefaultStore().claimClick(args),
 }

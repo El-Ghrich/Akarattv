@@ -26,3 +26,14 @@ CREATE TABLE IF NOT EXISTS analytics_rate_limits (
   event_count integer NOT NULL DEFAULT 0,
   blocked_until timestamptz
 );
+
+CREATE TABLE IF NOT EXISTS analytics_click_claims (
+  visitor_hash text NOT NULL,
+  entity_id text NOT NULL,
+  slot text NOT NULL,
+  claimed_at timestamptz NOT NULL,
+  PRIMARY KEY (visitor_hash, entity_id, slot)
+);
+
+CREATE INDEX IF NOT EXISTS analytics_click_claims_claimed_at_idx
+  ON analytics_click_claims (claimed_at);

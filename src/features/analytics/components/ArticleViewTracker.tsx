@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 
 import type { Locale } from '@/i18n/routing'
 
+import { watchArticleView } from '../client/articleViewTrigger'
 import { trackArticleView } from '../client/track'
 import { useAnalyticsConsent } from '../client/useAnalyticsConsent'
 
@@ -19,7 +20,10 @@ export function ArticleViewTracker({ articleId, locale, pagePath }: ArticleViewT
   useEffect(() => {
     if (!enabled) return
 
-    trackArticleView({ articleId, locale, pagePath })
+    return watchArticleView({
+      articleId,
+      onView: () => trackArticleView({ articleId, locale, pagePath }),
+    })
   }, [articleId, enabled, locale, pagePath])
 
   return null

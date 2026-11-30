@@ -18,7 +18,7 @@ afterAll(async () => {
 })
 
 describe('analytics schema migration', () => {
-  it('creates both tables and both pruning indexes, and is idempotent', async () => {
+  it('creates all three tables and their indexes, and is idempotent', async () => {
     await migrateAnalytics(pool, schema)
     await migrateAnalytics(pool, schema)
 
@@ -28,20 +28,28 @@ describe('analytics schema migration', () => {
     )
 
     expect(tables.rows.map((row) => row.tablename)).toEqual([
+      'analytics_click_claims',
       'analytics_events',
       'analytics_rate_limits',
     ])
 
-    const indexes = await pool.query<{ indexname: string }>(
+    const eventIndexes = await pool.query<{ indexname: string }>(
       `SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = 'analytics_events' ORDER BY indexname`,
       [schema],
     )
+    const claimIndexes = await pool.query<{ indexname: string }>(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = $1 AND tablename = 'analytics_click_claims' ORDER BY indexname`,
+      [schema],
+    )
 
-    expect(indexes.rows.map((row) => row.indexname)).toEqual(
+    expect(eventIndexes.rows.map((row) => row.indexname)).toEqual(
       expect.arrayContaining([
         'analytics_events_time_idx',
         'analytics_events_type_entity_time_idx',
       ]),
+    )
+    expect(claimIndexes.rows.map((row) => row.indexname)).toContain(
+      'analytics_click_claims_claimed_at_idx',
     )
   }, 30_000)
 
@@ -66,10 +74,18 @@ describe('analytics schema migration', () => {
        WHERE table_schema = $1 AND table_name = 'analytics_rate_limits'`,
       [schema],
     )
+    const claimColumns = await pool.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = 'analytics_click_claims'`,
+      [schema],
+    )
 
     expect(eventColumns.rows.map((row) => row.column_name)).not.toContain('ip')
     expect(eventColumns.rows.map((row) => row.column_name)).not.toContain('user_agent')
     expect(rateLimitColumns.rows.map((row) => row.column_name)).toContain('ip_hash')
     expect(rateLimitColumns.rows.map((row) => row.column_name)).not.toContain('ip')
+    expect(claimColumns.rows.map((row) => row.column_name)).toContain('visitor_hash')
+    expect(claimColumns.rows.map((row) => row.column_name)).not.toContain('ip')
+    expect(claimColumns.rows.map((row) => row.column_name)).not.toContain('user_agent')
   }, 30_000)
 })

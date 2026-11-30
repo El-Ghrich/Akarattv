@@ -3,9 +3,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { AdSlotKey } from '@/features/ads/content/adsRegistry'
-import { trackAdClick, trackAdView } from '@/features/analytics/client/track'
+import { trackAdView } from '@/features/analytics/client/track'
 import { useAnalyticsConsent } from '@/features/analytics/client/useAnalyticsConsent'
+import { observeAdView } from '@/features/analytics/client/viewability'
 import type { Locale } from '@/i18n/routing'
+import { buildAdClickUrl } from '@/features/ads/lib/adClickRequest'
 import { buildAdRequestUrl } from '@/features/ads/lib/adRequest'
 import type { PublicAd } from '@/features/ads/lib/adPayloadMapper'
 import { pickAdByWeight } from '@/features/ads/lib/adWeightedPick'
@@ -117,25 +119,11 @@ export function AdDeliveryClient({
     const node = creativeRef.current
     if (!node) return
 
-    const view = () => trackAdView({ adId, locale, slot })
-
-    if (typeof IntersectionObserver === 'undefined') {
-      view()
-      return
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-
-        observer.disconnect()
-        view()
-      },
-      { threshold: 0.25 },
-    )
-    observer.observe(node)
-
-    return () => observer.disconnect()
+    return observeAdView({
+      adId,
+      onView: () => trackAdView({ adId, locale, slot }),
+      target: node,
+    })
   }, [adId, analyticsEnabled, locale, slot, state])
 
   if (state === 'loaded' && ad) {
@@ -152,10 +140,7 @@ export function AdDeliveryClient({
         <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale} ref={creativeRef}>
           <a
             className="ad-delivery__link"
-            href={ad.link}
-            onClick={() => {
-              if (analyticsEnabled) trackAdClick({ adId: ad.id, locale, slot })
-            }}
+            href={buildAdClickUrl({ adId: ad.id, category, locale, slot })}
             rel="sponsored noopener"
             target="_blank"
           >

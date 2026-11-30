@@ -29,6 +29,8 @@ export const ANALYTICS_RATE_LIMIT = {
   windowMs: 5 * 60 * 1000,
 } as const
 
+export const ANALYTICS_CLICK_DEDUPE_MS = 5_000
+
 /** A client event that passed shape validation, before identity/server fields. */
 export type ValidatedEvent = {
   dedupeKey?: string
@@ -67,7 +69,17 @@ export type ConsumeRateLimitArgs = {
   blockMs: number
 }
 
+export type ClaimClickArgs = {
+  dedupeMs?: number
+  entityId: string
+  now: Date
+  slot: string
+  visitorHash: string
+}
+
 export type AnalyticsStore = {
   writeEvents: (events: readonly AnalyticsEventRow[]) => Promise<number>
   consumeRateLimit: (args: ConsumeRateLimitArgs) => Promise<boolean>
+  /** Atomically claims one click per visitor/ad/slot inside a short window. */
+  claimClick: (args: ClaimClickArgs) => Promise<boolean>
 }

@@ -31,7 +31,11 @@ beforeAll(async () => {
 })
 
 beforeEach(async () => {
-  await pool.query(`TRUNCATE TABLE ${quoted}.analytics_events, ${quoted}.analytics_rate_limits`)
+  await pool.query(
+    `TRUNCATE TABLE ${quoted}.analytics_events,
+                    ${quoted}.analytics_rate_limits,
+                    ${quoted}.analytics_click_claims`,
+  )
 })
 
 afterAll(async () => {
@@ -137,5 +141,45 @@ describe('analytics store', () => {
     )
 
     expect(result.rows[0]?.event_count).toBe(1)
+  }, 30_000)
+
+  it('claims only the first repeated click inside the dedupe window', async () => {
+    const now = new Date('2026-11-29T12:00:00.000Z')
+    const args = {
+      dedupeMs: 5_000,
+      entityId: '42',
+      now,
+      slot: 'in-article-1',
+      visitorHash: 'd'.repeat(32),
+    }
+
+    await expect(store.claimClick(args)).resolves.toBe(true)
+    await expect(
+      store.claimClick({ ...args, now: new Date(now.getTime() + 1_000) }),
+    ).resolves.toBe(false)
+    await expect(
+      store.claimClick({ ...args, now: new Date(now.getTime() + 5_001) }),
+    ).resolves.toBe(true)
+
+    const result = await pool.query<{ claimed_at: Date }>(
+      `SELECT claimed_at FROM ${quoted}.analytics_click_claims
+       WHERE visitor_hash = $1 AND entity_id = $2 AND slot = $3`,
+      [args.visitorHash, args.entityId, args.slot],
+    )
+
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0]?.claimed_at).toEqual(new Date(now.getTime() + 5_001))
+  }, 30_000)
+
+  it('claims the same ad separately in different slots', async () => {
+    const args = {
+      dedupeMs: 5_000,
+      entityId: '42',
+      now: new Date('2026-11-29T12:00:00.000Z'),
+      visitorHash: 'e'.repeat(32),
+    }
+
+    await expect(store.claimClick({ ...args, slot: 'top-banner' })).resolves.toBe(true)
+    await expect(store.claimClick({ ...args, slot: 'article-end' })).resolves.toBe(true)
   }, 30_000)
 })

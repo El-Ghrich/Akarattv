@@ -7,7 +7,7 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 
 - Next.js 16 App Router + React 19 + Payload 3.93; Node 22+, pnpm.
 - Bilingual: `ar` (RTL, default) and `fr`; every report day uses
-  `Africa/Casablanca`.
+  `Africa/Casablanca` (UTC+0 since 2026-09-20).
 - Collections: Users, Media, Authors, Categories, Regions, Articles, Videos,
   Advertisers, Ads.
 - Public routes: `src/app/[locale]`; admin: `/admin`; custom report:

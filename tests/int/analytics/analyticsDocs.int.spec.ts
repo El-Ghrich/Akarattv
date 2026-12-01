@@ -15,6 +15,7 @@ describe('analytics documentation', () => {
       'consented-only',
       'anonymous counts are events',
       'Legal review',
+      '2026-09-20',
     ]) {
       expect(document).toContain(phrase)
     }

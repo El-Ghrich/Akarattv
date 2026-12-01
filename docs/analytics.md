@@ -110,8 +110,9 @@ makes overlapping, duplicated, or late scheduled runs safe: the same raw events
 produce the same rows, and the same rows replace themselves.
 
 Day boundaries come from the IANA `Africa/Casablanca` timezone rules, not a
-hardcoded offset. Morocco changes offset during Ramadan, so the helper also
-handles 23-hour and 25-hour local days.
+hardcoded offset. Morocco used UTC+0 during Ramadan until 2026-09-20 and is now
+permanently UTC+0; historical 23-hour and 25-hour local days still roll up
+correctly.
 
 ## Retention
 

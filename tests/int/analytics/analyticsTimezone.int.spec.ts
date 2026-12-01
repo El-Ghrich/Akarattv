@@ -7,6 +7,8 @@ import {
   casablancaDayKey,
 } from '@/features/analytics/server/timezone'
 
+// These dates precede Morocco's permanent UTC+0 change on 2026-09-20 and are
+// stable across ICU/tzdata versions.
 describe('Africa/Casablanca day boundaries', () => {
   it('uses the local calendar day, not the UTC day', () => {
     expect(casablancaDayKey(new Date('2026-01-14T23:30:00.000Z'))).toBe('2026-01-15')

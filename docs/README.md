@@ -1,6 +1,6 @@
 # Akarat TV — project brief
 
-The root `README.md` is still Payload starter boilerplate. This file is the short
+The root ` README.md ` is still Payload starter boilerplate. This file is the short
 source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-spec.md).
 
 ## Stack

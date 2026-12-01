@@ -10,12 +10,14 @@ import {
   type ConsentChoice,
 } from '@/features/consent/components/ConsentProvider/context'
 
-const { trackAdView, trackAdClick } = vi.hoisted(() => ({
+const { trackAdView, trackAdClick, trackAnonymousAdView } = vi.hoisted(() => ({
   trackAdView: vi.fn(),
   trackAdClick: vi.fn(),
+  trackAnonymousAdView: vi.fn(),
 }))
 
 vi.mock('@/features/analytics/client/track', () => ({ trackAdView, trackAdClick }))
+vi.mock('@/features/analytics/client/anonymousTrack', () => ({ trackAnonymousAdView }))
 
 const fetchMock = vi.fn()
 const observe = vi.fn()
@@ -93,8 +95,10 @@ const advance = async (ms: number) => {
 beforeEach(() => {
   resetAdViewabilityForTests()
 
+  vi.stubEnv('NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED', 'true')
   trackAdView.mockReset()
   trackAdClick.mockReset()
+  trackAnonymousAdView.mockReset()
   observe.mockReset()
   disconnect.mockReset()
   observerCallback = undefined
@@ -111,6 +115,7 @@ afterEach(() => {
   resetAdViewabilityForTests()
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('ad viewability', () => {
@@ -166,15 +171,35 @@ describe('ad viewability', () => {
     expect(trackAdView).toHaveBeenCalledOnce()
   })
 
-  it('does not observe or count when analytics consent is denied', async () => {
+  it('routes denied consent to one anonymous view instead of the consent stream', async () => {
     const { unmount } = await renderAd('denied')
 
     emit(0.75)
     await advance(1_000)
 
-    expect(observe).not.toHaveBeenCalled()
+    expect(observe).toHaveBeenCalledOnce()
+    expect(trackAnonymousAdView).toHaveBeenCalledWith({
+      adId: PUBLIC_AD.id,
+      locale: 'fr',
+      slot: SLOT,
+    })
     expect(trackAdView).not.toHaveBeenCalled()
     unmount()
+  })
+
+  it('does not count the same ad twice if consent is granted after an anonymous view', async () => {
+    const denied = await renderAd('denied')
+    emit(0.75)
+    await advance(1_000)
+    denied.unmount()
+
+    const granted = await renderAd('granted')
+    emit(0.75)
+    await advance(1_000)
+
+    expect(trackAnonymousAdView).toHaveBeenCalledOnce()
+    expect(trackAdView).not.toHaveBeenCalled()
+    granted.unmount()
   })
 })
 

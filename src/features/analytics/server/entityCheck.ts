@@ -2,12 +2,14 @@ import type { Payload } from 'payload'
 
 import type { ValidatedEvent } from '../types'
 
-export const entityKey = (event: Pick<ValidatedEvent, 'entityType' | 'entityId'>): string =>
+export type EntityReference = Pick<ValidatedEvent, 'entityType' | 'entityId'>
+
+export const entityKey = (event: EntityReference): string =>
   `${event.entityType}:${event.entityId}`
 
 const payloadID = (value: string): number | string => (/^\d+$/.test(value) ? Number(value) : value)
 
-const uniqueIDs = (events: readonly ValidatedEvent[], entityType: ValidatedEvent['entityType']) =>
+const uniqueIDs = (events: readonly EntityReference[], entityType: EntityReference['entityType']) =>
   [
     ...new Set(
       events.filter((event) => event.entityType === entityType).map((event) => event.entityId),
@@ -21,7 +23,7 @@ const uniqueIDs = (events: readonly ValidatedEvent[], entityType: ValidatedEvent
  */
 export async function findValidEntityKeys(
   payload: Payload,
-  events: readonly ValidatedEvent[],
+  events: readonly EntityReference[],
 ): Promise<Set<string>> {
   const adIDs = uniqueIDs(events, 'ad')
   const articleIDs = uniqueIDs(events, 'article')

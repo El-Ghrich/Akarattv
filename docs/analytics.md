@@ -1,22 +1,66 @@
 # Analytics
 
+Project brief: [README.md](./README.md).
+
 First-party analytics are stored in a separate Neon Postgres database. Payload
 continues to use its own database, and the analytics tables are managed by
 `ANALYTICS_DATABASE_URL` and `ANALYTICS_SCHEMA`, never by Payload migrations.
+
+## Two measurement streams
+
+The site uses two mutually exclusive streams. Consent always wins: once a
+visitor grants analytics consent, only the consent stream sends events. Without
+consent, the anonymous stream is used only when
+`NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED=true` is set in the production build.
+`Sec-GPC: 1` is an immediate anonymous opt-out; the page and ad redirect still
+work, but no anonymous event is stored. If consent is granted after an
+anonymous view, the same view is not sent again.
+
+| | Consent stream | Anonymous stream |
+| --- | --- | --- |
+| Endpoint | `/api/events` | `/api/anonymous-events` |
+| Raw table | `analytics_events` | `analytics_anonymous_events` |
+| Daily table | `analytics_daily_aggregates` | `analytics_anonymous_daily` |
+| Unique visitors | derived daily `visitor_hash` | never collected |
+| Page path / referrer | stored | never collected |
+| Device class / country | stored | never collected |
+| Cookies / persistent ids | consent cookie selects the stream | never read or written |
+
+The anonymous event contains only the entity type, entity id, event type,
+locale, optional ad slot, timestamp, and a random UUID. The UUID exists solely
+to make a retried beacon idempotent; it is not a visitor id and is never stored
+on the device. Identity fields are rejected by an allow-list validator, and the
+hashed IP is used only by the shared abuse rate limit, never as event data.
+
+> anonymous counts are events, not people. In-page deduplication, bot filtering
+> and the retry key reduce accidental double counts, but reloads, multiple tabs
+> and bots can still inflate them. Reports must not describe anonymous totals as
+> unique visitors. **Unique visitors are consented-only** and are per day and
+> per aggregate row.
+
+## Legal review
+
+The anonymous stream is a production-only flag rather than a silent default.
+Obtain legal sign-off and update the public privacy notice before setting
+`NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED=true` in production.
 
 ## Data flow
 
 1. Consent-gated browser beacons send article views and ad views to
    `/api/events`.
-2. Ad clicks go through `/api/ads/[id]/click`, which records the click and then
-   redirects to the destination stored on the eligible ad record.
-3. Raw events are written to `analytics_events`.
-4. The scheduled maintenance function rebuilds daily aggregates and prunes raw
-   events that are past the retention window.
+2. Without consent, the production-only anonymous beacon sends the same minimal
+   events to `/api/anonymous-events` unless GPC opts out.
+3. Ad clicks go through `/api/ads/[id]/click`, which records a consented click
+   or a minimal anonymous click, then redirects to the destination stored on the
+   eligible ad record. A click is never recorded in both streams.
+4. Raw events are written to `analytics_events` or
+   `analytics_anonymous_events`.
+5. The scheduled maintenance function rebuilds both sets of daily aggregates
+   and prunes raw events that are past the retention window.
 
-The `/api/events` route always responds with an empty `204` and
-`Cache-Control: no-store`. Ingestion failures are logged server-side and never
-surface to the beacon.
+Both beacons always respond with an empty `204` and `Cache-Control: no-store`.
+Ingestion failures are logged server-side and never surface to the beacon or
+break the redirect.
 
 ## Daily aggregates
 
@@ -35,10 +79,15 @@ Each row stores:
 - `clicks` — click events in that group
 - `unique_visitors` — distinct `visitor_hash` values in that group for that day
 
+`analytics_anonymous_daily` uses the same dimensions but has no unique-visitor
+column. Reporting reads one source-tagged union of both aggregate tables;
+anonymous rows carry `uniqueVisitors: 0`. Callers may request a single stream,
+but the default is both.
+
 **Unique visitors are per day and per dimension row.** They are not additive
-across days. A report that spans multiple days must label the metric as
-“unique visitors per day” and must not sum the daily values into a period
-unique count.
+across days, and they are consented-only. A report that spans multiple days must
+label the metric as “consented unique visitors per day” and must not sum the
+daily values into a period unique count.
 
 The primary key covers every dimension. The rollup writes with
 `ON CONFLICT ... DO UPDATE`, so re-running a day replaces the values instead of
@@ -49,16 +98,16 @@ adding to them.
 `runAnalyticsRollup({ store, now })` runs on every scheduled invocation:
 
 1. Compute today and yesterday in `Africa/Casablanca`.
-2. Recompute both local days from their raw events.
-3. Mark each day in `analytics_rollup_days` only after its aggregates are
-   written.
-4. Delete raw events older than the retention window, but only for local days
-   that already have a rollup marker.
+2. Recompute both local days from both raw-event tables.
+3. Mark each day in `analytics_rollup_days` once, after both sets of aggregates
+   are written.
+4. Delete raw events from both tables older than the retention window, but only
+   for local days that already have a rollup marker.
 
-`rollupDay` reads a half-open UTC window for one local day, groups events by the
-six dimensions, and writes the complete day again. This makes overlapping,
-duplicated, or late scheduled runs safe: the same raw events produce the same
-rows, and the same rows replace themselves.
+`rollupDay` reads a half-open UTC window for one local day from each stream,
+groups events by the six dimensions, and writes the complete day again. This
+makes overlapping, duplicated, or late scheduled runs safe: the same raw events
+produce the same rows, and the same rows replace themselves.
 
 Day boundaries come from the IANA `Africa/Casablanca` timezone rules, not a
 hardcoded offset. Morocco changes offset during Ramadan, so the helper also
@@ -109,7 +158,10 @@ Server-only environment variables:
 
 - `ANALYTICS_DATABASE_URL` — pooled Neon connection string
 - `ANALYTICS_SCHEMA` — schema name, default `public`
-- `ANALYTICS_EVENT_SECRET` — secret used to hash visitor identity
+- `ANALYTICS_EVENT_SECRET` — secret used to hash consent-stream visitor identity
+- `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED` — production-only build flag; set to
+  exactly `true` to enable the anonymous stream. Both client and server drop
+  anonymous events when it is absent or any other value.
 
 Apply schema changes separately from the application build:
 
@@ -121,9 +173,13 @@ The build does not run migrations.
 
 ## Reporting
 
-All reports read `analytics_daily_aggregates`. No report queries
-`analytics_events`, so numbers stay stable after raw events are pruned and the
-raw table never becomes a reporting dependency.
+All reports read the source-tagged union of `analytics_daily_aggregates` and
+`analytics_anonymous_daily`. No report queries `analytics_events` or
+`analytics_anonymous_events`, so numbers stay stable after raw events are pruned
+and the raw tables never become a reporting dependency. Combined totals remain
+in `views`/`clicks`; every reporting payload also exposes `consentedViews`,
+`anonymousViews`, `consentedClicks` and `anonymousClicks` so the UI and CSV can
+show the split explicitly.
 
 Reports use inclusive `Africa/Casablanca` calendar days. `resolveReportRange`
 accepts `from`/`to` as `YYYY-MM-DD`:
@@ -133,16 +189,17 @@ accepts `from`/`to` as `YYYY-MM-DD`:
 - the start must be on or before the end
 - a range may cover at most 90 days
 
-Unique visitors are never summed across days in any report; the reporting
-layer does not expose a period-unique number.
+Unique visitors are consented-only and are never summed across days in any
+report; the reporting layer does not expose a period-unique number.
 
 ### Advertising report
 
 `/admin/ads-report` is a custom admin view, linked from the admin navigation
 and visible only to admins. It shows, for the selected range:
 
-- totals for views, clicks and CTR
-- a per-day views/clicks chart drawn with plain CSS bars
+- combined totals for views, clicks and CTR, each labelled with its
+  consented/anonymous split
+- a per-day combined views/clicks chart drawn with plain CSS bars
 - one row per advertiser with its ads, and one row per ad
 - a per-slot breakdown for each advertiser and each ad
 
@@ -171,6 +228,11 @@ the report.
   filename
 
 The file contains one row per ad and slot, followed by an advertiser total row.
+Columns are `Views`, `Clicks`, `CTR`, then `Views consented`, `Views anonymous`,
+`Clicks consented` and `Clicks anonymous`. Combined columns stay first so
+existing clients keep their column positions; the four split columns make the
+two streams explicit.
+
 It is UTF-8 with a BOM and CRLF line endings, so Arabic and French names open
 correctly in spreadsheet apps. Fields are quoted with RFC 4180 rules, and a
 leading `=`, `+`, `-`, `@`, tab or carriage return is prefixed with `'` to stop
@@ -186,11 +248,12 @@ and editors:
   has zero lifetime views
 
 Totals come from `GET /api/analytics/entity-totals`, which accepts 1–100 ids of
-one entity type and returns lifetime views and clicks for admins and editors.
-Counts are batched per entity type in the browser and cached for five minutes.
-When analytics is unavailable the cells show a dash and the warnings stay
-hidden, so a failed request is never reported as an active campaign with zero
-views.
+one entity type and returns lifetime combined views and clicks plus the four
+split fields for admins and editors. The visible cell keeps the combined number
+prominent and explains the split in its tooltip. Counts are batched per entity
+type in the browser and cached for five minutes. When analytics is unavailable
+the cells show a dash and the warnings stay hidden, so a failed request is never
+reported as an active campaign with zero views.
 
 ### Article views column
 
@@ -201,17 +264,17 @@ tracked, so the lifetime total equals the views recorded since publication.
 ### Weekly top articles
 
 The admin dashboard opens with a “Top articles this week” panel for admins and
-editors. It ranks article views over the last seven Casablanca days across
-both editions, has no public display threshold, and degrades to an empty panel
-when analytics is unavailable.
+editors. It ranks combined article views from both streams over the last seven
+Casablanca days across both editions, has no public display threshold, and
+degrades to an empty panel when analytics is unavailable.
 
 ### Public “Most read”
 
 The homepage and the article sidebar show a “Most read” widget for the current
-locale. It ranks views over the last seven Casablanca days, keeps published
-articles with at least 25 views, and shows the top five. The widget stays
-hidden until at least five articles qualify, so a new site never renders a
-nearly empty popularity block.
+locale. It ranks combined views from both streams over the last seven
+Casablanca days, keeps published articles with at least 25 views, and shows the
+top five. The widget stays hidden until at least five articles qualify, so a
+new site never renders a nearly empty popularity block.
 
 The data is cached for five minutes and tagged with the `articles` cache tag, so
 publishing or editing an article refreshes it immediately while view counts

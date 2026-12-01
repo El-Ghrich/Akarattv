@@ -3,15 +3,23 @@ import type { Payload } from 'payload'
 import { isAdminOrEditor } from '@/access'
 import type { User } from '@/payload-types'
 
-import { ANALYTICS_RATE_LIMIT, type AnalyticsEventRow, type AnalyticsStore } from '../types'
+import {
+  ANALYTICS_RATE_LIMIT,
+  type AnalyticsEventRow,
+  type AnalyticsStore,
+  type AnonymousEventRow,
+} from '../types'
+import { gpcHeaderOptedOut, isAnonymousAnalyticsEnabled } from '../lib/anonymousFlag'
 import { isBotUserAgent } from './botFilter'
 import { entityKey, findValidEntityKeys } from './entityCheck'
 import { countryFromHeaders, getClientIP, ipRateLimitHash, visitorHash } from './identity'
-import { parseEventBatch } from './validate'
+import { parseAnonymousEventBatch, parseEventBatch } from './validate'
 
 export const INGEST_REASONS = [
   'accepted',
+  'anonymous-disabled',
   'bot',
+  'gpc',
   'cross-origin',
   'empty',
   'entity-error',
@@ -115,6 +123,81 @@ export async function ingestEventBatch({
 
   try {
     const accepted = await store.writeEvents(rows)
+
+    return result(accepted > 0 ? 'accepted' : 'no-entities', accepted)
+  } catch {
+    return result('storage-error')
+  }
+}
+
+/**
+ * Anonymous ingestion never derives identity fields. The IP hash is used only
+ * to stop abuse and GPC is an immediate opt-out; neither is written with the
+ * event. This pipeline also never throws so a beacon cannot affect the page.
+ */
+export async function ingestAnonymousEventBatch({
+  body,
+  headers,
+  now = new Date(),
+  payload,
+  expectedOrigin,
+  store,
+}: IngestBatchArgs): Promise<IngestResult> {
+  if (!isAnonymousAnalyticsEnabled()) return result('anonymous-disabled')
+  if (gpcHeaderOptedOut(headers)) return result('gpc')
+  if (isBotUserAgent(headers.get('user-agent'))) return result('bot')
+
+  const origin = headers.get('origin')
+  if (expectedOrigin && origin && origin !== expectedOrigin) return result('cross-origin')
+
+  const parsed = parseAnonymousEventBatch(body, now)
+  if (!parsed.ok) return result('invalid')
+  if (parsed.events.length === 0) return result('empty')
+
+  let allowed = false
+  try {
+    allowed = await store.consumeRateLimit({
+      ipHash: ipRateLimitHash(getClientIP(headers)),
+      now,
+      ...ANALYTICS_RATE_LIMIT,
+    })
+  } catch {
+    return result('storage-error')
+  }
+
+  if (!allowed) return result('rate-limited')
+
+  try {
+    const auth = typeof payload.auth === 'function' ? await payload.auth({ headers }) : null
+    const user = auth?.user as User | null | undefined
+
+    if (user && isAdminOrEditor({ req: { user } })) return result('internal')
+  } catch {
+    // Cookie lookup failures are treated like ordinary anonymous traffic.
+  }
+
+  let events = parsed.events
+  try {
+    const validKeys = await findValidEntityKeys(payload, events)
+    events = events.filter((event) => validKeys.has(entityKey(event)))
+  } catch {
+    return result('entity-error')
+  }
+
+  if (events.length === 0) return result('no-entities')
+
+  const rows: AnonymousEventRow[] = events.map((event) => ({
+    entityId: event.entityId,
+    entityType: event.entityType,
+    eventId: event.eventId,
+    eventType: event.eventType,
+    locale: event.locale,
+    occurredAt: event.occurredAt,
+    slot: event.slot,
+  }))
+
+  try {
+    const accepted = await store.writeAnonymousEvents(rows)
 
     return result(accepted > 0 ? 'accepted' : 'no-entities', accepted)
   } catch {

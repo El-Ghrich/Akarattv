@@ -182,6 +182,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.akarat-report__card small,
+.akarat-report__split {
+  color: var(--theme-elevation-500);
+  display: block;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .akarat-report__panel {
   background: var(--theme-elevation-0);
   border: 1px solid var(--theme-elevation-150);

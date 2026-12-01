@@ -5,8 +5,12 @@ import type {
   AnalyticsEventFact,
   AnalyticsEventRow,
   AnalyticsStore,
+  AnonymousDailyAggregate,
+  AnonymousEventFact,
+  AnonymousEventRow,
   ClaimClickArgs,
   ConsumeRateLimitArgs,
+  DailyAggregateRow,
   PruneEventsBeforeDayArgs,
   ReadDailyAggregatesArgs,
   ReadEventsForDayArgs,
@@ -56,6 +60,8 @@ export function createAnalyticsStore(
   const limitsTable = `${quoted}.analytics_rate_limits`
   const claimsTable = `${quoted}.analytics_click_claims`
   const aggregatesTable = `${quoted}.analytics_daily_aggregates`
+  const anonymousEventsTable = `${quoted}.analytics_anonymous_events`
+  const anonymousAggregatesTable = `${quoted}.analytics_anonymous_daily`
   const rollupDaysTable = `${quoted}.analytics_rollup_days`
 
   const columns = [
@@ -196,7 +202,8 @@ export function createAnalyticsStore(
       entityType,
       entityIds,
       locale,
-    }: ReadDailyAggregatesArgs): Promise<AnalyticsDailyAggregate[]> {
+      source = 'all',
+    }: ReadDailyAggregatesArgs): Promise<DailyAggregateRow[]> {
       if (entityIds && entityIds.length === 0) return []
 
       const params: Array<string | string[]> = [startDay, endDay, entityType]
@@ -212,7 +219,12 @@ export function createAnalyticsStore(
         conditions.push(`locale = $${params.length}`)
       }
 
-      const result = await pool.query<AnalyticsDailyAggregate>(
+      if (source !== 'all') {
+        params.push(source)
+        conditions.push(`source = $${params.length}`)
+      }
+
+      const result = await pool.query<DailyAggregateRow>(
         `SELECT day::text AS day,
                 entity_type AS "entityType",
                 entity_id AS "entityId",
@@ -221,10 +233,20 @@ export function createAnalyticsStore(
                 slot,
                 views,
                 clicks,
-                unique_visitors AS "uniqueVisitors"
-         FROM ${aggregatesTable}
+                unique_visitors AS "uniqueVisitors",
+                source
+         FROM (
+           SELECT day, entity_type, entity_id, event_type, locale, slot,
+                  views, clicks, unique_visitors, 'consent' AS source
+           FROM ${aggregatesTable}
+           UNION ALL
+           SELECT day, entity_type, entity_id, event_type, locale, slot,
+                  views, clicks, 0 AS unique_visitors, 'anonymous' AS source
+           FROM ${anonymousAggregatesTable}
+         ) AS aggregates
          WHERE ${conditions.join(' AND ')}
-         ORDER BY day, entity_id, event_type, locale, slot`,
+         ORDER BY day, entity_id, entity_type, event_type, locale, slot,
+                  CASE source WHEN 'consent' THEN 0 ELSE 1 END`,
         params,
       )
 
@@ -281,6 +303,116 @@ export function createAnalyticsStore(
       return rows.length
     },
 
+    async writeAnonymousEvents(events: readonly AnonymousEventRow[]): Promise<number> {
+      if (events.length === 0) return 0
+
+      const columns = [
+        'event_id',
+        'occurred_at',
+        'entity_type',
+        'entity_id',
+        'event_type',
+        'locale',
+        'slot',
+      ] as const
+      const values: Array<string | Date | null> = []
+
+      for (const event of events) {
+        values.push(
+          event.eventId,
+          event.occurredAt,
+          event.entityType,
+          event.entityId,
+          event.eventType,
+          event.locale,
+          event.slot,
+        )
+      }
+
+      const placeholders = events
+        .map(
+          (_, rowIndex) =>
+            `(${columns.map((__, columnIndex) => `$${rowIndex * columns.length + columnIndex + 1}`).join(', ')})`,
+        )
+        .join(', ')
+
+      const result = await pool.query(
+        `INSERT INTO ${anonymousEventsTable} (${columns.join(', ')}) VALUES ${placeholders}
+         ON CONFLICT (event_id) DO NOTHING`,
+        values,
+      )
+
+      return result.rowCount ?? 0
+    },
+
+    async readAnonymousEventsForDay({
+      startUtc,
+      endUtc,
+    }: ReadEventsForDayArgs): Promise<AnonymousEventFact[]> {
+      const result = await pool.query<AnonymousEventFact>(
+        `SELECT entity_type AS "entityType",
+                entity_id AS "entityId",
+                event_type AS "eventType",
+                locale,
+                slot
+         FROM ${anonymousEventsTable}
+         WHERE occurred_at >= $1 AND occurred_at < $2
+         ORDER BY occurred_at, entity_id`,
+        [startUtc, endUtc],
+      )
+
+      return result.rows
+    },
+
+    async writeAnonymousDailyAggregates(
+      rows: readonly AnonymousDailyAggregate[],
+    ): Promise<number> {
+      if (rows.length === 0) return 0
+
+      const columns = [
+        'day',
+        'entity_type',
+        'entity_id',
+        'event_type',
+        'locale',
+        'slot',
+        'views',
+        'clicks',
+      ] as const
+      const values: Array<string | number> = []
+
+      for (const row of rows) {
+        values.push(
+          row.day,
+          row.entityType,
+          row.entityId,
+          row.eventType,
+          row.locale,
+          row.slot,
+          row.views,
+          row.clicks,
+        )
+      }
+
+      const placeholders = rows
+        .map(
+          (_, rowIndex) =>
+            `(${columns.map((__, columnIndex) => `$${rowIndex * columns.length + columnIndex + 1}`).join(', ')})`,
+        )
+        .join(', ')
+
+      await pool.query(
+        `INSERT INTO ${anonymousAggregatesTable} (${columns.join(', ')}) VALUES ${placeholders}
+         ON CONFLICT (day, entity_type, entity_id, event_type, locale, slot) DO UPDATE SET
+           views = EXCLUDED.views,
+           clicks = EXCLUDED.clicks,
+           updated_at = now()`,
+        values,
+      )
+
+      return rows.length
+    },
+
     async markRollupDay(day: string): Promise<void> {
       await pool.query(
         `INSERT INTO ${rollupDaysTable} (day) VALUES ($1)
@@ -292,6 +424,23 @@ export function createAnalyticsStore(
     async pruneEventsBeforeDay({ cutoffDay }: PruneEventsBeforeDayArgs): Promise<number> {
       const result = await pool.query(
         `DELETE FROM ${eventsTable} AS event
+         WHERE (event.occurred_at AT TIME ZONE $2)::date < $1::date
+           AND EXISTS (
+             SELECT 1
+             FROM ${rollupDaysTable} AS rolled_up
+             WHERE rolled_up.day = (event.occurred_at AT TIME ZONE $2)::date
+           )`,
+        [cutoffDay, ANALYTICS_TIME_ZONE],
+      )
+
+      return result.rowCount ?? 0
+    },
+
+    async pruneAnonymousEventsBeforeDay({
+      cutoffDay,
+    }: PruneEventsBeforeDayArgs): Promise<number> {
+      const result = await pool.query(
+        `DELETE FROM ${anonymousEventsTable} AS event
          WHERE (event.occurred_at AT TIME ZONE $2)::date < $1::date
            AND EXISTS (
              SELECT 1
@@ -316,6 +465,12 @@ export const analyticsStore: AnalyticsStore = {
   readEventsForDay: (args) => getDefaultStore().readEventsForDay(args),
   readDailyAggregates: (args) => getDefaultStore().readDailyAggregates(args),
   writeDailyAggregates: (rows) => getDefaultStore().writeDailyAggregates(rows),
+  writeAnonymousEvents: (events) => getDefaultStore().writeAnonymousEvents(events),
+  readAnonymousEventsForDay: (args) => getDefaultStore().readAnonymousEventsForDay(args),
+  writeAnonymousDailyAggregates: (rows) =>
+    getDefaultStore().writeAnonymousDailyAggregates(rows),
   markRollupDay: (day) => getDefaultStore().markRollupDay(day),
   pruneEventsBeforeDay: (args) => getDefaultStore().pruneEventsBeforeDay(args),
+  pruneAnonymousEventsBeforeDay: (args) =>
+    getDefaultStore().pruneAnonymousEventsBeforeDay(args),
 }

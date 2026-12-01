@@ -53,6 +53,16 @@ beforeEach(() => {
       clicks: 1,
       uniqueVisitors: 1,
     }),
+    aggregate({ day: '2026-11-29', views: 5, source: 'anonymous', uniqueVisitors: 0 }),
+    aggregate({
+      day: '2026-11-29',
+      entityId: '2',
+      eventType: 'ad_click',
+      clicks: 2,
+      views: 0,
+      source: 'anonymous',
+      uniqueVisitors: 0,
+    }),
   ])
 })
 
@@ -67,13 +77,37 @@ describe('GET /api/analytics/entity-totals', () => {
   it('returns lifetime views and clicks for the requested ids', async () => {
     const response = await GET(totalsRequest())
     const body = (await response.json()) as {
-      totals: Record<string, { clicks: number; views: number }>
+      totals: Record<
+        string,
+        {
+          anonymousClicks: number
+          anonymousViews: number
+          clicks: number
+          consentedClicks: number
+          consentedViews: number
+          views: number
+        }
+      >
     }
 
     expect(body).toEqual({
       totals: {
-        '1': { clicks: 3, views: 17 },
-        '2': { clicks: 1, views: 40 },
+        '1': {
+          anonymousClicks: 0,
+          anonymousViews: 5,
+          clicks: 3,
+          consentedClicks: 3,
+          consentedViews: 17,
+          views: 22,
+        },
+        '2': {
+          anonymousClicks: 2,
+          anonymousViews: 0,
+          clicks: 3,
+          consentedClicks: 1,
+          consentedViews: 40,
+          views: 40,
+        },
       },
     })
     expect(readDailyAggregates).toHaveBeenCalledWith(

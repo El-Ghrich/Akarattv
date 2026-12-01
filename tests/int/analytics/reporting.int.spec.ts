@@ -78,7 +78,16 @@ describe('summarizeAdPerformance', () => {
     const [summary] = summarizeAdPerformance(adOneRows, [ad()], days)
 
     expect(summary?.slots).toEqual([
-      { slot: 'sidebar', views: 15, clicks: 3, ctrPercent: 20 },
+      {
+        slot: 'sidebar',
+        views: 15,
+        clicks: 3,
+        ctrPercent: 20,
+        consentedViews: 15,
+        anonymousViews: 0,
+        consentedClicks: 3,
+        anonymousClicks: 0,
+      },
     ])
   })
 
@@ -146,7 +155,16 @@ describe('summarizeAdvertiserPerformance', () => {
     const advertisers = summarizeAdvertiserPerformance(summarizeAdPerformance(rows, ads, days))
 
     expect(advertisers.find((entry) => entry.advertiserName === 'Acme')?.slots).toEqual([
-      { slot: 'sidebar', views: 15, clicks: 3, ctrPercent: 20 },
+      {
+        slot: 'sidebar',
+        views: 15,
+        clicks: 3,
+        ctrPercent: 20,
+        consentedViews: 15,
+        anonymousViews: 0,
+        consentedClicks: 3,
+        anonymousClicks: 0,
+      },
     ])
   })
 })
@@ -162,12 +180,16 @@ describe('buildAdvertiserCsv', () => {
   it('writes a UTF-8 BOM, CRLF rows, percentages and a totals row', () => {
     const csv = buildAdvertiserCsv({ advertiserName: 'Acme', period, ads: performance })
 
-    expect(csv.startsWith('\uFEFFAdvertiser,Ad,Slot,Period,Views,Clicks,CTR\r\n')).toBe(true)
+    expect(
+      csv.startsWith(
+        '\uFEFFAdvertiser,Ad,Slot,Period,Views,Clicks,CTR,Views consented,Views anonymous,Clicks consented,Clicks anonymous\r\n',
+      ),
+    ).toBe(true)
     expect(csv).toContain(
-      'Acme,Ad One,sidebar,2026-11-29 to 2026-12-01,15,3,20.00%\r\n',
+      'Acme,Ad One,sidebar,2026-11-29 to 2026-12-01,15,3,20.00%,15,0,3,0\r\n',
     )
     expect(csv.trimEnd().split('\r\n').at(-1)).toBe(
-      'Acme,TOTAL,,2026-11-29 to 2026-12-01,15,3,20.00%',
+      'Acme,TOTAL,,2026-11-29 to 2026-12-01,15,3,20.00%,15,0,3,0',
     )
   })
 
@@ -200,6 +222,6 @@ describe('buildAdvertiserCsv', () => {
       ads: summarizeAdPerformance([], [ad()], days),
     })
 
-    expect(csv).toContain('Acme,Ad One,sidebar,2026-11-29 to 2026-12-01,0,0,0.00%')
+    expect(csv).toContain('Acme,Ad One,sidebar,2026-11-29 to 2026-12-01,0,0,0.00%,0,0,0,0')
   })
 })

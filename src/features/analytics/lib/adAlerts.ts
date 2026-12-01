@@ -31,7 +31,17 @@ function toDate(value: string | Date | null | undefined): Date | null {
  */
 export function getAdAlerts(
   ad: AdAlertFields,
-  metrics: { views: number } | null | undefined,
+  metrics:
+    | {
+        views: number
+        clicks?: number
+        consentedViews?: number
+        anonymousViews?: number
+        consentedClicks?: number
+        anonymousClicks?: number
+      }
+    | null
+    | undefined,
   now: Date,
 ): AdAlertCode[] {
   if (ad.status !== 'active') return []

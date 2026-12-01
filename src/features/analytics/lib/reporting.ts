@@ -1,4 +1,4 @@
-import type { AnalyticsDailyAggregate } from '../types'
+import type { AnalyticsDailyAggregate, AnalyticsSource } from '../types'
 
 export const UNKNOWN_ADVERTISER_NAME = 'Unknown advertiser'
 
@@ -8,7 +8,15 @@ export type DailyPoint = {
   clicks: number
 }
 
-export type SlotPerformance = {
+/** Combined counts stay in `views`/`clicks`; the source split is explicit. */
+export type StreamSplit = {
+  consentedViews: number
+  anonymousViews: number
+  consentedClicks: number
+  anonymousClicks: number
+}
+
+export type SlotPerformance = StreamSplit & {
   slot: string
   views: number
   clicks: number
@@ -27,7 +35,7 @@ export type AdDocumentInfo = {
   endDate: string | null
 }
 
-export type AdPerformance = {
+export type AdPerformance = StreamSplit & {
   adId: string
   adName: string
   advertiserId: string | null
@@ -41,7 +49,7 @@ export type AdPerformance = {
   series: DailyPoint[]
 }
 
-export type AdvertiserPerformance = {
+export type AdvertiserPerformance = StreamSplit & {
   advertiserId: string | null
   advertiserName: string
   views: number
@@ -57,12 +65,20 @@ export type CsvPeriod = {
   endDay: string
 }
 
+type MutableCounts = StreamSplit & { views: number; clicks: number }
+
 type MutableTotals = {
   views: number
   clicks: number
-  slots: Map<string, { views: number; clicks: number }>
+  consentedViews: number
+  anonymousViews: number
+  consentedClicks: number
+  anonymousClicks: number
+  slots: Map<string, MutableCounts>
   series: Map<string, { views: number; clicks: number }>
 }
+
+export type ReportRow = AnalyticsDailyAggregate & { source?: AnalyticsSource }
 
 const VIEW_EVENT_TYPES = new Set<AnalyticsDailyAggregate['eventType']>(['ad_view'])
 const CLICK_EVENT_TYPES = new Set<AnalyticsDailyAggregate['eventType']>(['ad_click'])
@@ -77,25 +93,49 @@ export function formatCtrPercent(value: number): string {
   return `${(Number.isFinite(value) ? value : 0).toFixed(2)}%`
 }
 
-function emptyTotals(): MutableTotals {
-  return { views: 0, clicks: 0, slots: new Map(), series: new Map() }
+function emptyCounts(): MutableCounts {
+  return {
+    views: 0,
+    clicks: 0,
+    consentedViews: 0,
+    anonymousViews: 0,
+    consentedClicks: 0,
+    anonymousClicks: 0,
+  }
 }
 
-function addPoint(
-  totals: MutableTotals,
-  row: AnalyticsDailyAggregate,
-): void {
+function emptyTotals(): MutableTotals {
+  return { ...emptyCounts(), slots: new Map(), series: new Map() }
+}
+
+function addPoint(totals: MutableTotals, row: ReportRow): void {
   const views = VIEW_EVENT_TYPES.has(row.eventType) ? row.views : 0
   const clicks = CLICK_EVENT_TYPES.has(row.eventType) ? row.clicks : 0
 
   if (views === 0 && clicks === 0) return
 
+  const anonymous = row.source === 'anonymous'
+  const split = {
+    consentedViews: anonymous ? 0 : views,
+    anonymousViews: anonymous ? views : 0,
+    consentedClicks: anonymous ? 0 : clicks,
+    anonymousClicks: anonymous ? clicks : 0,
+  }
+
   totals.views += views
   totals.clicks += clicks
+  totals.consentedViews += split.consentedViews
+  totals.anonymousViews += split.anonymousViews
+  totals.consentedClicks += split.consentedClicks
+  totals.anonymousClicks += split.anonymousClicks
 
-  const slot = totals.slots.get(row.slot) ?? { views: 0, clicks: 0 }
+  const slot = totals.slots.get(row.slot) ?? emptyCounts()
   slot.views += views
   slot.clicks += clicks
+  slot.consentedViews += split.consentedViews
+  slot.anonymousViews += split.anonymousViews
+  slot.consentedClicks += split.consentedClicks
+  slot.anonymousClicks += split.anonymousClicks
   totals.slots.set(row.slot, slot)
 
   const point = totals.series.get(row.day) ?? { views: 0, clicks: 0 }
@@ -104,7 +144,7 @@ function addPoint(
   totals.series.set(row.day, point)
 }
 
-function groupRows(rows: readonly AnalyticsDailyAggregate[]): Map<string, MutableTotals> {
+function groupRows(rows: readonly ReportRow[]): Map<string, MutableTotals> {
   const grouped = new Map<string, MutableTotals>()
 
   for (const row of rows) {
@@ -125,6 +165,10 @@ function toSlots(totals: MutableTotals): SlotPerformance[] {
       views: value.views,
       clicks: value.clicks,
       ctrPercent: ctrPercent(value.views, value.clicks),
+      consentedViews: value.consentedViews,
+      anonymousViews: value.anonymousViews,
+      consentedClicks: value.consentedClicks,
+      anonymousClicks: value.anonymousClicks,
     }))
     .sort((left, right) => right.views - left.views || left.slot.localeCompare(right.slot))
 }
@@ -144,7 +188,7 @@ function toSeries(totals: MutableTotals, days: readonly string[]): DailyPoint[] 
  * advertiser history does not silently shrink.
  */
 export function summarizeAdPerformance(
-  rows: readonly AnalyticsDailyAggregate[],
+  rows: readonly ReportRow[],
   ads: readonly AdDocumentInfo[],
   days: readonly string[],
 ): AdPerformance[] {
@@ -168,6 +212,10 @@ export function summarizeAdPerformance(
         views: totals.views,
         clicks: totals.clicks,
         ctrPercent: ctrPercent(totals.views, totals.clicks),
+        consentedViews: totals.consentedViews,
+        anonymousViews: totals.anonymousViews,
+        consentedClicks: totals.consentedClicks,
+        anonymousClicks: totals.anonymousClicks,
         slots: toSlots(totals),
         series,
       }
@@ -196,13 +244,17 @@ export function mergePerformanceSeries(ads: readonly AdPerformance[]): DailyPoin
 }
 
 function mergeSlots(ads: readonly AdPerformance[]): SlotPerformance[] {
-  const bySlot = new Map<string, { views: number; clicks: number }>()
+  const bySlot = new Map<string, MutableCounts>()
 
   for (const ad of ads) {
     for (const slot of ad.slots) {
-      const current = bySlot.get(slot.slot) ?? { views: 0, clicks: 0 }
+      const current = bySlot.get(slot.slot) ?? emptyCounts()
       current.views += slot.views
       current.clicks += slot.clicks
+      current.consentedViews += slot.consentedViews
+      current.anonymousViews += slot.anonymousViews
+      current.consentedClicks += slot.consentedClicks
+      current.anonymousClicks += slot.anonymousClicks
       bySlot.set(slot.slot, current)
     }
   }
@@ -213,6 +265,10 @@ function mergeSlots(ads: readonly AdPerformance[]): SlotPerformance[] {
       views: value.views,
       clicks: value.clicks,
       ctrPercent: ctrPercent(value.views, value.clicks),
+      consentedViews: value.consentedViews,
+      anonymousViews: value.anonymousViews,
+      consentedClicks: value.consentedClicks,
+      anonymousClicks: value.anonymousClicks,
     }))
     .sort((left, right) => right.views - left.views || left.slot.localeCompare(right.slot))
 }
@@ -240,6 +296,10 @@ export function summarizeAdvertiserPerformance(
           : (first?.advertiserName ?? `Advertiser #${advertiserId}`)
       const views = advertiserAds.reduce((sum, ad) => sum + ad.views, 0)
       const clicks = advertiserAds.reduce((sum, ad) => sum + ad.clicks, 0)
+      const consentedViews = advertiserAds.reduce((sum, ad) => sum + ad.consentedViews, 0)
+      const anonymousViews = advertiserAds.reduce((sum, ad) => sum + ad.anonymousViews, 0)
+      const consentedClicks = advertiserAds.reduce((sum, ad) => sum + ad.consentedClicks, 0)
+      const anonymousClicks = advertiserAds.reduce((sum, ad) => sum + ad.anonymousClicks, 0)
 
       return {
         advertiserId,
@@ -247,6 +307,10 @@ export function summarizeAdvertiserPerformance(
         views,
         clicks,
         ctrPercent: ctrPercent(views, clicks),
+        consentedViews,
+        anonymousViews,
+        consentedClicks,
+        anonymousClicks,
         slots: mergeSlots(advertiserAds),
         series: mergePerformanceSeries(advertiserAds),
         ads: [...advertiserAds].sort(
@@ -276,6 +340,13 @@ function periodLabel(period: CsvPeriod): string {
   return `${period.startDay} to ${period.endDay}`
 }
 
+const splitValues = (split: StreamSplit): string[] => [
+  String(split.consentedViews),
+  String(split.anonymousViews),
+  String(split.consentedClicks),
+  String(split.anonymousClicks),
+]
+
 /**
  * Client-facing CSV. One row per ad and slot, with an advertiser total at the
  * end. The UTF-8 BOM keeps Arabic and French names readable when Excel opens
@@ -288,14 +359,27 @@ export function buildAdvertiserCsv(input: {
 }): string {
   const { advertiserName, period, ads } = input
   const periodValue = periodLabel(period)
-  const lines: string[] = ['Advertiser,Ad,Slot,Period,Views,Clicks,CTR']
+  const lines: string[] = [
+    'Advertiser,Ad,Slot,Period,Views,Clicks,CTR,Views consented,Views anonymous,Clicks consented,Clicks anonymous',
+  ]
   const advertiser = csvText(advertiserName)
 
   for (const ad of ads) {
     const entries =
       ad.slots.length > 0
         ? ad.slots
-        : [{ slot: ad.slot ?? '', views: 0, clicks: 0, ctrPercent: 0 }]
+        : [
+            {
+              slot: ad.slot ?? '',
+              views: 0,
+              clicks: 0,
+              ctrPercent: 0,
+              consentedViews: 0,
+              anonymousViews: 0,
+              consentedClicks: 0,
+              anonymousClicks: 0,
+            },
+          ]
 
     for (const slot of entries) {
       lines.push(
@@ -307,6 +391,7 @@ export function buildAdvertiserCsv(input: {
           String(slot.views),
           String(slot.clicks),
           formatCtrPercent(slot.ctrPercent),
+          ...splitValues(slot),
         ].join(','),
       )
     }
@@ -314,6 +399,20 @@ export function buildAdvertiserCsv(input: {
 
   const views = ads.reduce((sum, ad) => sum + ad.views, 0)
   const clicks = ads.reduce((sum, ad) => sum + ad.clicks, 0)
+  const totalSplit = ads.reduce<StreamSplit>(
+    (sum, ad) => ({
+      consentedViews: sum.consentedViews + ad.consentedViews,
+      anonymousViews: sum.anonymousViews + ad.anonymousViews,
+      consentedClicks: sum.consentedClicks + ad.consentedClicks,
+      anonymousClicks: sum.anonymousClicks + ad.anonymousClicks,
+    }),
+    {
+      consentedViews: 0,
+      anonymousViews: 0,
+      consentedClicks: 0,
+      anonymousClicks: 0,
+    },
+  )
 
   lines.push(
     [
@@ -324,6 +423,7 @@ export function buildAdvertiserCsv(input: {
       String(views),
       String(clicks),
       formatCtrPercent(ctrPercent(views, clicks)),
+      ...splitValues(totalSplit),
     ].join(','),
   )
 

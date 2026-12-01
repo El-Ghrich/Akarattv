@@ -1,8 +1,13 @@
 import type { AnalyticsEntityType } from '../types'
 
 export type EntityMetricTotals = {
+  /** Combined totals from both measurement streams. */
   views: number
   clicks: number
+  consentedViews: number
+  anonymousViews: number
+  consentedClicks: number
+  anonymousClicks: number
 }
 
 export const ENTITY_METRICS_CACHE_MS = 5 * 60_000
@@ -25,8 +30,10 @@ async function fetchEntityTotals(
     `/api/analytics/entity-totals?entityType=${entityType}&ids=${encodeURIComponent(ids.join(','))}`,
     { credentials: 'include' },
   )
+  console.log(response)
 
   if (!response.ok) throw new Error(`Analytics totals request failed with ${response.status}.`)
+  
 
   const body = (await response.json()) as { totals?: Record<string, EntityMetricTotals> }
 

@@ -7,11 +7,9 @@ import {
   rankArticleViews,
   selectMostRead,
 } from '@/features/analytics/lib/mostRead'
-import type { AnalyticsDailyAggregate } from '@/features/analytics/types'
+import type { DailyAggregateRow } from '@/features/analytics/types'
 
-const row = (
-  overrides: Partial<AnalyticsDailyAggregate> = {},
-): AnalyticsDailyAggregate => ({
+const row = (overrides: Partial<DailyAggregateRow> = {}): DailyAggregateRow => ({
   day: '2026-11-30',
   entityType: 'article',
   entityId: '1',
@@ -21,6 +19,7 @@ const row = (
   views: 10,
   clicks: 0,
   uniqueVisitors: 3,
+  source: 'consent',
   ...overrides,
 })
 
@@ -35,6 +34,19 @@ describe('rankArticleViews', () => {
     expect(ranked).toEqual([
       { articleId: '2', views: 60 },
       { articleId: '1', views: 50 },
+    ])
+  })
+
+  it('adds anonymous rows to the same article totals', () => {
+    const ranked = rankArticleViews([
+      row({ entityId: '1', views: 15, source: 'consent', uniqueVisitors: 6 }),
+      row({ entityId: '1', views: 10, source: 'anonymous', uniqueVisitors: 0 }),
+      row({ entityId: '2', views: 30 }),
+    ])
+
+    expect(ranked).toEqual([
+      { articleId: '2', views: 30 },
+      { articleId: '1', views: 25 },
     ])
   })
 

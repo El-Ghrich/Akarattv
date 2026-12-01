@@ -4,7 +4,7 @@ import { useTranslation } from '@payloadcms/ui'
 import type { DefaultCellComponentProps } from 'payload'
 
 import { useEntityMetrics } from '../../client/useEntityMetrics'
-import { reportCopy, reportLanguage } from '../AdsReport/copy'
+import { formatSplitCount, reportCopy, reportLanguage } from '../AdsReport/copy'
 
 /**
  * Lifetime article views for the Articles list. The aggregate starts at the
@@ -27,11 +27,13 @@ export function ArticleViewsCell({ rowData }: DefaultCellComponentProps) {
     return <span className="akarat-metrics akarat-metrics--unavailable">—</span>
   }
 
+  const tooltip = `${number.format(totals.views)} ${copy.views} (${formatSplitCount(copy, number.format(totals.consentedViews), number.format(totals.anonymousViews))})`
+
   return (
     <span
-      aria-label={`${number.format(totals.views)} ${copy.views}`}
+      aria-label={tooltip}
       className="akarat-metrics__value"
-      title={`${number.format(totals.views)} ${copy.views}`}
+      title={tooltip}
     >
       {number.format(totals.views)}
     </span>

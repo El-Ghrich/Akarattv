@@ -27,10 +27,14 @@ const fakeStore = (overrides: Partial<AnalyticsStore> = {}): AnalyticsStore => (
   readEventsForDay: vi.fn().mockResolvedValue([]),
   readDailyAggregates: vi.fn().mockResolvedValue([]),
   writeDailyAggregates: vi.fn().mockResolvedValue(0),
+  writeAnonymousEvents: vi.fn().mockResolvedValue(0),
+  readAnonymousEventsForDay: vi.fn().mockResolvedValue([]),
+  writeAnonymousDailyAggregates: vi.fn().mockResolvedValue(0),
   markRollupDay: vi.fn().mockResolvedValue(undefined),
   pruneEventsBeforeDay: vi.fn().mockResolvedValue(0),
+  pruneAnonymousEventsBeforeDay: vi.fn().mockResolvedValue(0),
   ...overrides,
-})
+}) as AnalyticsStore
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -233,6 +237,8 @@ describe('rollupDay', () => {
       day: '2026-01-15',
       events: 3,
       rows: 2,
+      anonymousEvents: 0,
+      anonymousRows: 0,
     })
 
     expect(store.readEventsForDay).toHaveBeenCalledWith({
@@ -274,6 +280,8 @@ describe('rollupDay', () => {
       day: '2026-01-15',
       events: 0,
       rows: 0,
+      anonymousEvents: 0,
+      anonymousRows: 0,
     })
 
     expect(store.writeDailyAggregates).toHaveBeenCalledWith([])

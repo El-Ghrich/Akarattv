@@ -9,9 +9,13 @@ import {
   type ConsentChoice,
 } from '@/features/consent/components/ConsentProvider/context'
 
-const { trackArticleView } = vi.hoisted(() => ({ trackArticleView: vi.fn() }))
+const { trackArticleView, trackAnonymousArticleView } = vi.hoisted(() => ({
+  trackArticleView: vi.fn(),
+  trackAnonymousArticleView: vi.fn(),
+}))
 
 vi.mock('@/features/analytics/client/track', () => ({ trackArticleView }))
+vi.mock('@/features/analytics/client/anonymousTrack', () => ({ trackAnonymousArticleView }))
 
 const withConsent = (consent: ConsentChoice) =>
   function Wrapper({ children }: { children: ReactNode }) {
@@ -55,8 +59,10 @@ const scroll = () => {
 }
 
 beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED', 'true')
   resetArticleViewTriggerForTests()
   trackArticleView.mockReset()
+  trackAnonymousArticleView.mockReset()
   vi.useFakeTimers()
 })
 
@@ -64,6 +70,7 @@ afterEach(() => {
   cleanup()
   resetArticleViewTriggerForTests()
   vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 describe('ArticleViewTracker', () => {
@@ -124,13 +131,30 @@ describe('ArticleViewTracker', () => {
     expect(trackArticleView).toHaveBeenCalledTimes(2)
   })
 
-  it('does not send when analytics consent is denied', async () => {
+  it('routes denied consent to one anonymous view instead of the consent stream', async () => {
     const { unmount } = renderTracker('denied')
 
     scroll()
     await advance(2_000)
 
+    expect(trackAnonymousArticleView).toHaveBeenCalledWith({
+      articleId: '12',
+      locale: 'fr',
+    })
     expect(trackArticleView).not.toHaveBeenCalled()
     unmount()
+  })
+
+  it('does not send a second view if consent is granted after an anonymous view', async () => {
+    const denied = renderTracker('denied')
+    scroll()
+    await advance(2_000)
+    denied.unmount()
+
+    renderTracker('granted')
+    await advance(2_000)
+
+    expect(trackAnonymousArticleView).toHaveBeenCalledOnce()
+    expect(trackArticleView).not.toHaveBeenCalled()
   })
 })

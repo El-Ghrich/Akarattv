@@ -98,6 +98,29 @@ export type AnalyticsDailyAggregate = {
   uniqueVisitors: number
 }
 
+/** Which measurement stream produced a raw event or daily aggregate. */
+export type AnalyticsSource = 'consent' | 'anonymous'
+
+/** A consent aggregate row as returned by the source-tagged union read path. */
+export type DailyAggregateRow = AnalyticsDailyAggregate & { source: AnalyticsSource }
+
+/** A minimal anonymous event. `eventId` is random and never persists on a device. */
+export type AnonymousEventRow = {
+  eventId: string
+  occurredAt: Date | string
+  entityType: AnalyticsEntityType
+  entityId: string
+  eventType: AnalyticsEventType
+  locale: AnalyticsLocale
+  slot: string | null
+}
+
+/** The raw-event columns needed to rebuild anonymous daily aggregates. */
+export type AnonymousEventFact = Omit<AnonymousEventRow, 'eventId' | 'occurredAt'>
+
+/** Anonymous daily aggregates deliberately have no unique-visitor column. */
+export type AnonymousDailyAggregate = Omit<AnalyticsDailyAggregate, 'uniqueVisitors'>
+
 export type ReadEventsForDayArgs = {
   startUtc: Date
   endUtc: Date
@@ -117,6 +140,8 @@ export type ReadDailyAggregatesArgs = {
   /** Omit for every entity of this type. An empty list returns no rows. */
   entityIds?: readonly string[]
   locale?: AnalyticsLocale
+  /** Defaults to both streams; callers can request one stream explicitly. */
+  source?: AnalyticsSource | 'all'
 }
 
 export type ConsumeRateLimitArgs = {
@@ -142,11 +167,16 @@ export type AnalyticsStore = {
   /** Atomically claims one click per visitor/ad/slot inside a short window. */
   claimClick: (args: ClaimClickArgs) => Promise<boolean>
   readEventsForDay: (args: ReadEventsForDayArgs) => Promise<AnalyticsEventFact[]>
-  /** Reads rolled-up rows only; reporting never touches raw events. */
-  readDailyAggregates: (args: ReadDailyAggregatesArgs) => Promise<AnalyticsDailyAggregate[]>
+  /** Reads rolled-up rows from both streams; reporting never touches raw events. */
+  readDailyAggregates: (args: ReadDailyAggregatesArgs) => Promise<DailyAggregateRow[]>
   /** Replaces matching day rows; safe to run repeatedly for the same day. */
   writeDailyAggregates: (rows: readonly AnalyticsDailyAggregate[]) => Promise<number>
+  /** Writes minimal anonymous events, ignoring a repeated random event id. */
+  writeAnonymousEvents: (events: readonly AnonymousEventRow[]) => Promise<number>
+  readAnonymousEventsForDay: (args: ReadEventsForDayArgs) => Promise<AnonymousEventFact[]>
+  writeAnonymousDailyAggregates: (rows: readonly AnonymousDailyAggregate[]) => Promise<number>
   markRollupDay: (day: string) => Promise<void>
   /** Deletes only raw events on aggregated local days before the cutoff. */
   pruneEventsBeforeDay: (args: PruneEventsBeforeDayArgs) => Promise<number>
+  pruneAnonymousEventsBeforeDay: (args: PruneEventsBeforeDayArgs) => Promise<number>
 }

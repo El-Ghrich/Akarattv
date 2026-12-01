@@ -3,9 +3,9 @@
 import { useTranslation } from '@payloadcms/ui'
 import type { DefaultCellComponentProps } from 'payload'
 
-import { adAlertFieldsFromRow, getAdAlerts } from '../../lib/adAlerts'
-import { reportCopy, reportLanguage } from '../AdsReport/copy'
 import { useEntityMetrics } from '../../client/useEntityMetrics'
+import { adAlertFieldsFromRow, getAdAlerts } from '../../lib/adAlerts'
+import { formatSplitCount, reportCopy, reportLanguage } from '../AdsReport/copy'
 
 /**
  * Lifetime views and clicks for one ad, plus the two list warnings. The cell
@@ -30,9 +30,14 @@ export function AdMetricsCell({ rowData }: DefaultCellComponentProps) {
     return <span className="akarat-metrics akarat-metrics--unavailable">—</span>
   }
 
+  const tooltip = [
+    `${number.format(totals.views)} ${copy.views} (${formatSplitCount(copy, number.format(totals.consentedViews), number.format(totals.anonymousViews))})`,
+    `${number.format(totals.clicks)} ${copy.clicks} (${formatSplitCount(copy, number.format(totals.consentedClicks), number.format(totals.anonymousClicks))})`,
+  ].join(' · ')
+
   return (
     <span className="akarat-metrics">
-      <span className="akarat-metrics__value">
+      <span className="akarat-metrics__value" title={tooltip}>
         {number.format(totals.views)} {copy.views}
         {' · '}
         {number.format(totals.clicks)} {copy.clicks}

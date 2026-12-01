@@ -7,6 +7,7 @@ const { getEligibleAds, analyticsStore } = vi.hoisted(() => ({
   analyticsStore: {
     claimClick: vi.fn(),
     writeEvents: vi.fn(),
+    writeAnonymousEvents: vi.fn(),
   },
 }))
 
@@ -42,11 +43,13 @@ const click = (id = '42', searchParams = query(), headers: Record<string, string
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.stubEnv('NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED', 'false')
   vi.stubEnv('ANALYTICS_EVENT_SECRET', 'test-analytics-secret')
 
   getEligibleAds.mockResolvedValue([PUBLIC_AD])
   analyticsStore.claimClick.mockResolvedValue(true)
   analyticsStore.writeEvents.mockImplementation(async (rows: unknown[]) => rows.length)
+  analyticsStore.writeAnonymousEvents.mockImplementation(async (rows: unknown[]) => rows.length)
 })
 
 afterEach(() => {
@@ -116,13 +119,66 @@ describe('GET /api/ads/[id]/click', () => {
     expect(analyticsStore.writeEvents).not.toHaveBeenCalled()
   })
 
-  it('does not log a click without first-party analytics consent', async () => {
+  it('does not log a click without consent when anonymous measurement is disabled', async () => {
     const response = await click('42', query(), { cookie: 'akarat-consent=denied' })
 
     expect(response.status).toBe(302)
     expect(response.headers.get('location')).toBe(PUBLIC_AD.link)
     expect(analyticsStore.claimClick).not.toHaveBeenCalled()
     expect(analyticsStore.writeEvents).not.toHaveBeenCalled()
+    expect(analyticsStore.writeAnonymousEvents).not.toHaveBeenCalled()
+  })
+
+  it('logs one minimal anonymous click for denied consent when the flag is enabled', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED', 'true')
+
+    const response = await click('42', query(), {
+      cookie: 'akarat-consent=denied',
+      'x-forwarded-for': '203.0.113.7',
+    })
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe(PUBLIC_AD.link)
+    expect(analyticsStore.claimClick).not.toHaveBeenCalled()
+
+    const rows = analyticsStore.writeAnonymousEvents.mock.calls[0]?.[0] as Array<
+      Record<string, unknown>
+    >
+    expect(rows).toHaveLength(1)
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
+      'entityId',
+      'entityType',
+      'eventId',
+      'eventType',
+      'locale',
+      'occurredAt',
+      'slot',
+    ])
+    expect(rows[0]).toMatchObject({
+      entityId: '42',
+      entityType: 'ad',
+      eventType: 'ad_click',
+      locale: 'fr',
+      slot: SLOT,
+    })
+    expect(String(rows[0]?.eventId)).toMatch(/^[0-9a-f-]{36}$/i)
+    expect(JSON.stringify(rows)).not.toContain('203.0.113.7')
+    expect(JSON.stringify(rows)).not.toContain(BROWSER_UA)
+    expect(JSON.stringify(rows)).not.toContain('/fr/articles/market')
+  })
+
+  it('does not log an anonymous click when Sec-GPC is set', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED', 'true')
+
+    const response = await click('42', query(), {
+      cookie: 'akarat-consent=denied',
+      'sec-gpc': '1',
+    })
+
+    expect(response.status).toBe(302)
+    expect(response.headers.get('location')).toBe(PUBLIC_AD.link)
+    expect(analyticsStore.claimClick).not.toHaveBeenCalled()
+    expect(analyticsStore.writeAnonymousEvents).not.toHaveBeenCalled()
   })
 
   it('does not redirect or log when the ad id is invalid', async () => {

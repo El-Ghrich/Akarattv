@@ -18,7 +18,7 @@ afterAll(async () => {
 })
 
 describe('analytics schema migration', () => {
-  it('creates all five tables and their indexes, and is idempotent', async () => {
+  it('creates all seven tables and their indexes, and is idempotent', async () => {
     await migrateAnalytics(pool, schema)
     await migrateAnalytics(pool, schema)
 
@@ -28,6 +28,8 @@ describe('analytics schema migration', () => {
     )
 
     expect(tables.rows.map((row) => row.tablename)).toEqual([
+      'analytics_anonymous_daily',
+      'analytics_anonymous_events',
       'analytics_click_claims',
       'analytics_daily_aggregates',
       'analytics_events',

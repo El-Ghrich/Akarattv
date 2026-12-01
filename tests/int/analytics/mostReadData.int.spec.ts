@@ -6,13 +6,11 @@ import {
   loadWeeklyTopArticles,
   type MostReadItem,
 } from '@/features/analytics/server/mostRead'
-import type { AnalyticsDailyAggregate } from '@/features/analytics/types'
+import type { DailyAggregateRow } from '@/features/analytics/types'
 
 const now = new Date('2026-11-30T10:00:00.000Z')
 
-const row = (
-  overrides: Partial<AnalyticsDailyAggregate> = {},
-): AnalyticsDailyAggregate => ({
+const row = (overrides: Partial<DailyAggregateRow> = {}): DailyAggregateRow => ({
   day: '2026-11-30',
   entityType: 'article',
   entityId: '1',
@@ -22,10 +20,11 @@ const row = (
   views: 30,
   clicks: 0,
   uniqueVisitors: 5,
+  source: 'consent',
   ...overrides,
 })
 
-const manyRows = (views: number[]): AnalyticsDailyAggregate[] =>
+const manyRows = (views: number[]): DailyAggregateRow[] =>
   views.map((value, index) => row({ entityId: String(index + 1), views: value }))
 
 const articleDoc = (id: number, title = `Article ${id}`) => ({
@@ -41,7 +40,7 @@ const fakePayload = (docs: Array<ReturnType<typeof articleDoc>>) => {
   return { find, payload: { find } as unknown as Payload }
 }
 
-const fakeStore = (rows: AnalyticsDailyAggregate[] | Error) => ({
+const fakeStore = (rows: DailyAggregateRow[] | Error) => ({
   readDailyAggregates: vi.fn(async () => {
     if (rows instanceof Error) throw rows
     return rows
@@ -88,6 +87,27 @@ describe('loadMostReadArticles', () => {
         }),
       }),
     )
+  })
+
+  it('ranks articles by combined consented and anonymous views', async () => {
+    const store = fakeStore([
+      row({ entityId: '1', views: 20, source: 'consent' }),
+      row({ entityId: '1', views: 10, source: 'anonymous', uniqueVisitors: 0 }),
+      ...manyRows([80, 60, 40, 30]).map((entry, index) =>
+        row({ entityId: String(index + 2), views: [80, 60, 40, 30][index] }),
+      ),
+    ])
+    const { payload } = fakePayload([1, 2, 3, 4, 5].map((id) => articleDoc(id)))
+
+    const items = await loadMostReadArticles('fr', payload, { now, store })
+
+    expect(items.map((item) => [item.id, item.views])).toEqual([
+      [2, 80],
+      [3, 60],
+      [4, 40],
+      [1, 30],
+      [5, 30],
+    ])
   })
 
   it('caps the widget at the top five articles', async () => {
@@ -149,6 +169,22 @@ describe('loadWeeklyTopArticles', () => {
       [1, 20],
       [2, 10],
       [3, 5],
+    ])
+  })
+
+  it('includes anonymous rows in the dashboard ranking', async () => {
+    const store = fakeStore([
+      row({ entityId: '1', views: 12, source: 'consent' }),
+      row({ entityId: '1', views: 8, source: 'anonymous', uniqueVisitors: 0 }),
+      row({ entityId: '2', views: 15 }),
+    ])
+    const { payload } = fakePayload([1, 2].map((id) => articleDoc(id)))
+
+    const items = await loadWeeklyTopArticles(payload, 'fr', { now, store, limit: 5 })
+
+    expect(items.map((item) => [item.id, item.views])).toEqual([
+      [1, 20],
+      [2, 15],
     ])
   })
 

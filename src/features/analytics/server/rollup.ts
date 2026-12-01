@@ -2,6 +2,8 @@ import type {
   AnalyticsDailyAggregate,
   AnalyticsEventFact,
   AnalyticsStore,
+  AnonymousDailyAggregate,
+  AnonymousEventFact,
 } from '../types'
 import { ANALYTICS_RETENTION_DAYS } from '../types'
 import {
@@ -26,7 +28,12 @@ function compareText(left: string, right: string): number {
   return 0
 }
 
-function groupKey(event: AnalyticsEventFact, slot: string): string {
+type AggregateFact = Pick<
+  AnalyticsEventFact,
+  'entityType' | 'entityId' | 'eventType' | 'locale' | 'slot'
+>
+
+function groupKey(event: AggregateFact, slot: string): string {
   return [event.entityType, event.entityId, event.eventType, event.locale, slot].join('\u0000')
 }
 
@@ -80,10 +87,55 @@ export function aggregateEventsForDay(
     )
 }
 
+/**
+ * Rebuilds one local day of anonymous aggregates. No visitor set is kept, so
+ * the output cannot produce a unique-visitor count.
+ */
+export function aggregateAnonymousEventsForDay(
+  day: string,
+  events: readonly AnonymousEventFact[],
+): AnonymousDailyAggregate[] {
+  const groups = new Map<string, AnonymousDailyAggregate>()
+
+  for (const event of events) {
+    const slot = event.slot ?? ''
+    const key = groupKey(event, slot)
+    let row = groups.get(key)
+
+    if (!row) {
+      row = {
+        day,
+        entityType: event.entityType,
+        entityId: event.entityId,
+        eventType: event.eventType,
+        locale: event.locale,
+        slot,
+        views: 0,
+        clicks: 0,
+      }
+      groups.set(key, row)
+    }
+
+    if (VIEW_EVENT_TYPES.has(event.eventType)) row.views += 1
+    if (event.eventType === 'ad_click') row.clicks += 1
+  }
+
+  return [...groups.values()].sort(
+    (left, right) =>
+      compareText(left.entityType, right.entityType) ||
+      compareText(left.entityId, right.entityId) ||
+      compareText(left.eventType, right.eventType) ||
+      compareText(left.locale, right.locale) ||
+      compareText(left.slot, right.slot),
+  )
+}
+
 export type RollupDayResult = {
   day: string
   events: number
   rows: number
+  anonymousEvents: number
+  anonymousRows: number
 }
 
 /**
@@ -101,12 +153,24 @@ export async function rollupDay(
     startUtc: bounds.startUtc,
     endUtc: bounds.endUtc,
   })
+  const anonymousEvents = await store.readAnonymousEventsForDay({
+    startUtc: bounds.startUtc,
+    endUtc: bounds.endUtc,
+  })
   const rows = aggregateEventsForDay(day, events)
+  const anonymousRows = aggregateAnonymousEventsForDay(day, anonymousEvents)
 
   await store.writeDailyAggregates(rows)
+  await store.writeAnonymousDailyAggregates(anonymousRows)
   await store.markRollupDay(day)
 
-  return { day, events: events.length, rows: rows.length }
+  return {
+    day,
+    events: events.length,
+    rows: rows.length,
+    anonymousEvents: anonymousEvents.length,
+    anonymousRows: anonymousRows.length,
+  }
 }
 
 export type AnalyticsRollupResult = {
@@ -140,6 +204,9 @@ export async function runAnalyticsRollup({
 
   const retentionCutoffDay = addCasablancaDays(today, -ANALYTICS_RETENTION_DAYS)
   const pruned = await store.pruneEventsBeforeDay({ cutoffDay: retentionCutoffDay })
+  const anonymousPruned = await store.pruneAnonymousEventsBeforeDay({
+    cutoffDay: retentionCutoffDay,
+  })
 
-  return { days, retentionCutoffDay, pruned }
+  return { days, retentionCutoffDay, pruned: pruned + anonymousPruned }
 }

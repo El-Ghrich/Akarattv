@@ -6,12 +6,14 @@ export type ReportCopy = {
   adsCount: string
   adsView: string
   ad: string
+  anonymous: string
   advertiser: string
   advertisersView: string
   allAdvertisers: string
   apply: string
   chartTitle: string
   clicks: string
+  consented: string
   ctr: string
   endingSoon: string
   exportCsv: string
@@ -23,6 +25,7 @@ export type ReportCopy = {
   rangeErrors: Record<ReportRangeReason, string>
   selectAdvertiserToExport: string
   slot: string
+  splitNote: string
   status: string
   subtitle: string
   title: string
@@ -38,17 +41,31 @@ export type ReportCopy = {
   views: string
 }
 
+/**
+ * Combined numbers stay prominent in the report; this label makes the two
+ * measurement streams explicit without replacing the headline value.
+ */
+export function formatSplitCount(
+  copy: ReportCopy,
+  consented: string,
+  anonymous: string,
+): string {
+  return `${consented} ${copy.consented} · ${anonymous} ${copy.anonymous}`
+}
+
 const copy: Record<ReportLanguage, ReportCopy> = {
   en: {
     ad: 'Ad',
     adsCount: 'Ads',
     adsView: 'By ad',
+    anonymous: 'anonymous',
     advertiser: 'Advertiser',
     advertisersView: 'By advertiser',
     allAdvertisers: 'All advertisers',
     apply: 'Apply',
     chartTitle: 'Views and clicks over the selected period',
     clicks: 'Clicks',
+    consented: 'consented',
     ctr: 'CTR',
     endingSoon: 'Ends soon',
     exportCsv: 'Export CSV',
@@ -64,6 +81,8 @@ const copy: Record<ReportLanguage, ReportCopy> = {
     },
     selectAdvertiserToExport: 'Choose one advertiser to export a client CSV.',
     slot: 'Slot',
+    splitNote:
+      'Totals combine consented and anonymous measurements. Each number below shows the consented · anonymous split.',
     status: 'Status',
     subtitle: 'Views, clicks and CTR read from rolled-up analytics data.',
     title: 'Advertising report',
@@ -82,12 +101,14 @@ const copy: Record<ReportLanguage, ReportCopy> = {
     ad: 'Publicité',
     adsCount: 'Publicités',
     adsView: 'Par publicité',
+    anonymous: 'anonymes',
     advertiser: 'Annonceur',
     advertisersView: 'Par annonceur',
     allAdvertisers: 'Tous les annonceurs',
     apply: 'Appliquer',
     chartTitle: 'Vues et clics sur la période sélectionnée',
     clicks: 'Clics',
+    consented: 'avec consentement',
     ctr: 'Taux de clic',
     endingSoon: 'Se termine bientôt',
     exportCsv: 'Exporter en CSV',
@@ -103,6 +124,8 @@ const copy: Record<ReportLanguage, ReportCopy> = {
     },
     selectAdvertiserToExport: 'Choisissez un annonceur pour exporter un CSV client.',
     slot: 'Emplacement',
+    splitNote:
+      'Les totaux combinent les mesures avec consentement et anonymes. Chaque nombre ci-dessous indique la répartition avec consentement · anonymes.',
     status: 'Statut',
     subtitle: 'Vues, clics et taux de clic issus des agrégats analytiques.',
     title: 'Rapport publicitaire',
@@ -121,12 +144,14 @@ const copy: Record<ReportLanguage, ReportCopy> = {
     ad: 'إعلان',
     adsCount: 'الإعلانات',
     adsView: 'حسب الإعلان',
+    anonymous: 'مجهولة الهوية',
     advertiser: 'المعلن',
     advertisersView: 'حسب المعلن',
     allAdvertisers: 'كل المعلنين',
     apply: 'تطبيق',
     chartTitle: 'المشاهدات والنقرات خلال الفترة المحددة',
     clicks: 'النقرات',
+    consented: 'بموافقة',
     ctr: 'نسبة النقر',
     endingSoon: 'ينتهي قريباً',
     exportCsv: 'تصدير CSV',
@@ -142,6 +167,8 @@ const copy: Record<ReportLanguage, ReportCopy> = {
     },
     selectAdvertiserToExport: 'اختر معلناً واحداً لتصدير ملف CSV للعميل.',
     slot: 'الموضع',
+    splitNote:
+      'تجمع الإجماليات بين القياسات بموافقة والمجهولة الهوية. يُظهر كل رقم أدناه التوزيع بموافقة · مجهولة الهوية.',
     status: 'الحالة',
     subtitle: 'المشاهدات والنقرات ونسبة النقر من البيانات المجمّعة.',
     title: 'تقرير الإعلانات',

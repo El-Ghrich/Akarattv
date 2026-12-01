@@ -18,7 +18,7 @@ import type { User } from '@/payload-types'
 
 import { DailyBars } from './DailyBars'
 import { ReportControls } from './ReportControls'
-import { reportCopy, reportLanguage } from './copy'
+import { formatSplitCount, reportCopy, reportLanguage } from './copy'
 
 const first = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value
@@ -76,6 +76,10 @@ export async function AdsReportView(props: AdminViewServerProps) {
 
   const views = data.ads.reduce((sum, ad) => sum + ad.views, 0)
   const clicks = data.ads.reduce((sum, ad) => sum + ad.clicks, 0)
+  const consentedViews = data.ads.reduce((sum, ad) => sum + ad.consentedViews, 0)
+  const anonymousViews = data.ads.reduce((sum, ad) => sum + ad.anonymousViews, 0)
+  const consentedClicks = data.ads.reduce((sum, ad) => sum + ad.consentedClicks, 0)
+  const anonymousClicks = data.ads.reduce((sum, ad) => sum + ad.anonymousClicks, 0)
   const merged = mergePerformanceSeries(data.ads)
   const series = range.days.map(
     (day) => merged.find((point) => point.day === day) ?? { day, views: 0, clicks: 0 },
@@ -87,7 +91,9 @@ export async function AdsReportView(props: AdminViewServerProps) {
       <header className="akarat-report__header">
         <div>
           <h1 className="akarat-report__title">{copy.title}</h1>
-          <p className="akarat-report__subtitle">{copy.subtitle}</p>
+          <p className="akarat-report__subtitle">
+            {copy.subtitle} {copy.splitNote}
+          </p>
         </div>
         <span className="akarat-report__period">{periodRange(range)}</span>
       </header>
@@ -114,10 +120,24 @@ export async function AdsReportView(props: AdminViewServerProps) {
         <div className="akarat-report__card">
           <span>{copy.views}</span>
           <strong>{formatNumber.format(views)}</strong>
+          <small>
+            {formatSplitCount(
+              copy,
+              formatNumber.format(consentedViews),
+              formatNumber.format(anonymousViews),
+            )}
+          </small>
         </div>
         <div className="akarat-report__card">
           <span>{copy.clicks}</span>
           <strong>{formatNumber.format(clicks)}</strong>
+          <small>
+            {formatSplitCount(
+              copy,
+              formatNumber.format(consentedClicks),
+              formatNumber.format(anonymousClicks),
+            )}
+          </small>
         </div>
         <div className="akarat-report__card">
           <span>{copy.ctr}</span>
@@ -188,8 +208,26 @@ function AdsTable({ ads, copy, formatNumber }: TableProps & { ads: AdPerformance
               <td>{ad.adName}</td>
               <td>{ad.advertiserName}</td>
               <td>{ad.slot ?? '—'}</td>
-              <td className="is-number">{formatNumber.format(ad.views)}</td>
-              <td className="is-number">{formatNumber.format(ad.clicks)}</td>
+              <td className="is-number">
+                <span>{formatNumber.format(ad.views)}</span>
+                <small className="akarat-report__split">
+                  {formatSplitCount(
+                    copy,
+                    formatNumber.format(ad.consentedViews),
+                    formatNumber.format(ad.anonymousViews),
+                  )}
+                </small>
+              </td>
+              <td className="is-number">
+                <span>{formatNumber.format(ad.clicks)}</span>
+                <small className="akarat-report__split">
+                  {formatSplitCount(
+                    copy,
+                    formatNumber.format(ad.consentedClicks),
+                    formatNumber.format(ad.anonymousClicks),
+                  )}
+                </small>
+              </td>
               <td className="is-number">{formatCtrPercent(ad.ctrPercent)}</td>
               <td>
                 <DailyBars compact copy={copy} series={ad.series} />
@@ -233,8 +271,19 @@ function AdvertisersTable({
                       <li key={ad.adId}>
                         <span>{ad.adName}</span>
                         <span>
-                          {formatNumber.format(ad.views)} {copy.views} ·{' '}
-                          {formatNumber.format(ad.clicks)} {copy.clicks}
+                          {formatNumber.format(ad.views)} {copy.views} (
+                          {formatSplitCount(
+                            copy,
+                            formatNumber.format(ad.consentedViews),
+                            formatNumber.format(ad.anonymousViews),
+                          )}
+                          ) · {formatNumber.format(ad.clicks)} {copy.clicks} (
+                          {formatSplitCount(
+                            copy,
+                            formatNumber.format(ad.consentedClicks),
+                            formatNumber.format(ad.anonymousClicks),
+                          )}
+                          )
                         </span>
                       </li>
                     ))}
@@ -242,8 +291,26 @@ function AdvertisersTable({
                 </details>
               </td>
               <td className="is-number">{formatNumber.format(advertiser.ads.length)}</td>
-              <td className="is-number">{formatNumber.format(advertiser.views)}</td>
-              <td className="is-number">{formatNumber.format(advertiser.clicks)}</td>
+              <td className="is-number">
+                <span>{formatNumber.format(advertiser.views)}</span>
+                <small className="akarat-report__split">
+                  {formatSplitCount(
+                    copy,
+                    formatNumber.format(advertiser.consentedViews),
+                    formatNumber.format(advertiser.anonymousViews),
+                  )}
+                </small>
+              </td>
+              <td className="is-number">
+                <span>{formatNumber.format(advertiser.clicks)}</span>
+                <small className="akarat-report__split">
+                  {formatSplitCount(
+                    copy,
+                    formatNumber.format(advertiser.consentedClicks),
+                    formatNumber.format(advertiser.anonymousClicks),
+                  )}
+                </small>
+              </td>
               <td className="is-number">{formatCtrPercent(advertiser.ctrPercent)}</td>
               <td>
                 <DailyBars compact copy={copy} series={advertiser.series} />

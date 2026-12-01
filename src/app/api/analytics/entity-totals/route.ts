@@ -12,6 +12,24 @@ export const dynamic = 'force-dynamic'
 const MAX_IDS = 100
 const FIRST_RECORDED_DAY = '2000-01-01'
 
+type Total = {
+  anonymousClicks: number
+  anonymousViews: number
+  clicks: number
+  consentedClicks: number
+  consentedViews: number
+  views: number
+}
+
+const emptyTotal = (): Total => ({
+  anonymousClicks: 0,
+  anonymousViews: 0,
+  clicks: 0,
+  consentedClicks: 0,
+  consentedViews: 0,
+  views: 0,
+})
+
 const isEntityType = (value: string): value is AnalyticsEntityType =>
   value === 'ad' || value === 'article'
 
@@ -54,16 +72,25 @@ export async function GET(request: Request) {
     entityIds: ids,
     entityType,
   })
-  const totals: Record<string, { clicks: number; views: number }> = {}
+  const totals: Record<string, Total> = {}
 
-  for (const id of ids) totals[id] = { clicks: 0, views: 0 }
+  for (const id of ids) totals[id] = emptyTotal()
 
   for (const row of rows) {
     const total = totals[row.entityId]
     if (!total) continue
 
-    if (row.eventType.endsWith('_view')) total.views += row.views
-    if (row.eventType === 'ad_click') total.clicks += row.clicks
+    const anonymous = row.source === 'anonymous'
+    if (row.eventType.endsWith('_view')) {
+      total.views += row.views
+      if (anonymous) total.anonymousViews += row.views
+      else total.consentedViews += row.views
+    }
+    if (row.eventType === 'ad_click') {
+      total.clicks += row.clicks
+      if (anonymous) total.anonymousClicks += row.clicks
+      else total.consentedClicks += row.clicks
+    }
   }
 
   return new Response(JSON.stringify({ totals }), {

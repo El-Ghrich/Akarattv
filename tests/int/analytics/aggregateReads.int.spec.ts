@@ -117,6 +117,7 @@ describe('readDailyAggregates', () => {
         views: 10,
         clicks: 0,
         uniqueVisitors: 4,
+        source: 'consent',
       },
     ])
   })

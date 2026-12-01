@@ -48,6 +48,16 @@ describe('getAdAlerts', () => {
     expect(getAdAlerts(ad({ status: 'draft' }), { views: 0 }, now)).not.toContain('no-views')
   })
 
+  it('counts anonymous-only views as views for the no-views warning', () => {
+    expect(
+      getAdAlerts(
+        ad(),
+        { views: 1, consentedViews: 0, anonymousViews: 1, clicks: 0 },
+        now,
+      ),
+    ).not.toContain('no-views')
+  })
+
   it('does not flag a missing start date to avoid false alarms', () => {
     expect(getAdAlerts(ad({ startDate: null }), { views: 0 }, now)).not.toContain('no-views')
   })

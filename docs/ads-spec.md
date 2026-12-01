@@ -1,5 +1,7 @@
 # Akarattv advertising creative specification
 
+Project brief: [README.md](./README.md).
+
 Send this page with every advertising deal. It is the single source of truth for
 file sizes, formats and delivery expectations.
 

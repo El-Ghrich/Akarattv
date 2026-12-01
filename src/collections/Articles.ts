@@ -24,7 +24,15 @@ export const Articles: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['title', 'category', 'author', '_status', 'publishedAt', 'updatedAt'],
+    defaultColumns: [
+      'title',
+      'category',
+      'author',
+      '_status',
+      'publishedAt',
+      'analytics',
+      'updatedAt',
+    ],
     group: l('Content', 'Contenu', 'المحتوى'),
     livePreview: {
       openByDefault: true,
@@ -225,6 +233,17 @@ export const Articles: CollectionConfig = {
       hasMany: true,
       label: l('Related articles', 'Articles liés', 'مقالات ذات صلة'),
       filterOptions: ({ id }) => (id ? { id: { not_equals: id } } : true),
+    },
+    {
+      type: 'ui',
+      name: 'analytics',
+      label: l('Views since publication', 'Vues depuis la publication', 'المشاهدات منذ النشر'),
+      admin: {
+        components: {
+          Cell: '@/features/analytics/components/ArticleViewsCell#ArticleViewsCell',
+        },
+        width: '10rem',
+      },
     },
   ],
 }

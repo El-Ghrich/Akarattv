@@ -2,6 +2,9 @@ import Image from 'next/image'
 
 import { AdSlot } from '@/features/ads/components/AdSlot'
 import { adsCopy } from '@/features/ads/content/adsCopy'
+import { MostRead } from '@/features/analytics/components/MostRead'
+import { mostReadContent } from '@/features/analytics/content/mostRead'
+import type { MostReadItem } from '@/features/analytics/lib/mostRead'
 import type { ArticleContent } from '@/features/articles/content/article'
 import type { Locale } from '@/i18n/routing'
 import { formatRelativeArticleDate } from '@/features/articles/lib/article'
@@ -16,6 +19,7 @@ type ArticleRailProps = {
   hasLatest: boolean
   items: ArticleTeaser[]
   locale: Locale
+  mostRead: MostReadItem[]
   showAdSlots: boolean
 }
 
@@ -26,16 +30,21 @@ export function ArticleRail({
   hasLatest,
   items,
   locale,
+  mostRead,
   showAdSlots,
 }: ArticleRailProps) {
+  const ariaLabel = hasLatest
+    ? content.latest.title
+    : mostRead.length > 0
+      ? mostReadContent[locale].title
+      : adsCopy[locale].marker
+
   return (
-    <aside
-      aria-label={hasLatest ? content.latest.title : adsCopy[locale].marker}
-      className="hidden space-y-6 lg:col-span-3 lg:block"
-    >
+    <aside aria-label={ariaLabel} className="hidden space-y-6 lg:col-span-3 lg:block">
       {showAdSlots ? (
         <AdSlot category={categorySlug} locale={locale} slot="sidebar" />
       ) : null}
+      <MostRead items={mostRead} locale={locale} variant="rail" />
       {hasLatest ? (
         <div className="rounded-card border border-line bg-surface p-5 shadow-xs">
           <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">

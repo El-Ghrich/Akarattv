@@ -115,7 +115,15 @@ export const Ads: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'internalName',
-    defaultColumns: ['internalName', 'advertiser', 'slot', 'startDate', 'endDate', 'status'],
+    defaultColumns: [
+      'internalName',
+      'advertiser',
+      'slot',
+      'startDate',
+      'endDate',
+      'status',
+      'analytics',
+    ],
     group: l('Advertising', 'Publicité', 'الإعلانات'),
     components: {
       views: {
@@ -278,6 +286,17 @@ export const Ads: CollectionConfig = {
           },
         },
       ],
+    },
+    {
+      type: 'ui',
+      name: 'analytics',
+      label: l('Views and clicks', 'Vues et clics', 'المشاهدات والنقرات'),
+      admin: {
+        components: {
+          Cell: '@/features/analytics/components/AdMetricsCell#AdMetricsCell',
+        },
+        width: '14rem',
+      },
     },
     {
       type: 'group',

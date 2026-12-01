@@ -75,6 +75,8 @@ const articleEvent = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ shouldAdvanceTime: false })
+  vi.setSystemTime(NOW)
   vi.stubEnv('ANALYTICS_EVENT_SECRET', 'test-analytics-secret')
 
   auth.mockResolvedValue({ user: null })
@@ -92,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 

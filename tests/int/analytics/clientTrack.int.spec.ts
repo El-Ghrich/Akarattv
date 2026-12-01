@@ -138,6 +138,28 @@ describe('client analytics queue', () => {
     expect(JSON.parse(await blobText(blob)).events).toHaveLength(1)
   })
 
+  it('includes locale and classified referrer once per article', async () => {
+    const { trackArticleView, flushAnalytics } = await loadTrack()
+
+    trackArticleView({ articleId: '12', locale: 'fr', pagePath: '/fr/articles/market' })
+    trackArticleView({ articleId: '12', locale: 'fr', pagePath: '/fr/articles/other' })
+    await flushAnalytics()
+
+    expect(sendBeacon).toHaveBeenCalledOnce()
+    const [, blob] = sendBeacon.mock.calls[0] as [string, Blob]
+    const parsed = JSON.parse(blobText(blob)) as { events: Array<Record<string, unknown>> }
+
+    expect(parsed.events).toEqual([
+      expect.objectContaining({
+        entityId: '12',
+        eventType: 'article_view',
+        locale: 'fr',
+        pagePath: '/fr/articles/market',
+        referrerType: 'search',
+      }),
+    ])
+  })
+
   it('falls back to keepalive fetch when sendBeacon refuses the payload', async () => {
     sendBeacon.mockReturnValue(false)
     const { trackEvent, flushAnalytics } = await loadTrack()

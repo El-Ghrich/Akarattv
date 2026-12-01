@@ -22,6 +22,7 @@ export function ArticleView({
   article,
   latest = [],
   locale,
+  mostRead = [],
   preview = false,
   shareUrl,
   showAdSlots = false,
@@ -37,12 +38,15 @@ export function ArticleView({
   const {
     category,
     hasLatest,
-    hasRightRail,
     hasToc,
     heroImage,
     latestItems,
     relatedItems,
   } = getArticleLayout(article, latest, headings, showAdSlots)
+
+  // The rail also exists for the popularity widget, even when there is no
+  // "latest news" list and no ad shell to reserve.
+  const hasRightRail = hasLatest || showAdSlots || mostRead.length > 0
 
   const categoryLink = category ? categoryHref(locale, category.slug) : `/${locale}#latest-news`
   const categorySlug = category?.slug
@@ -117,6 +121,7 @@ export function ArticleView({
             hasLatest={hasLatest}
             items={latestItems}
             locale={locale}
+            mostRead={mostRead}
             showAdSlots={showAdSlots}
           />
         ) : null}

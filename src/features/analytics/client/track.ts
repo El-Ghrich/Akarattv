@@ -143,26 +143,6 @@ export function trackAdView({
   })
 }
 
-export function trackAdClick({
-  adId,
-  locale,
-  slot,
-}: {
-  adId: string | number
-  locale: AnalyticsLocale
-  slot: string
-}): void {
-  trackEvent({
-    entityId: adId,
-    entityType: 'ad',
-    eventType: 'ad_click',
-    locale,
-    slot,
-  })
-  // The link opens a new tab, so do not rely on a later timer or pagehide.
-  void flushAnalytics()
-}
-
 export function trackArticleView({
   articleId,
   locale,
@@ -173,7 +153,7 @@ export function trackArticleView({
   pagePath?: string
 }): void {
   trackEvent({
-    dedupeKey: `article-view:${articleId}:${pagePath ?? currentPagePath()}`,
+    dedupeKey: `article-view:${articleId}`,
     entityId: articleId,
     entityType: 'article',
     eventType: 'article_view',

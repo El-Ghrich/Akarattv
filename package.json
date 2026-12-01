@@ -29,6 +29,7 @@
     "@payloadcms/translations": "3.93.0",
     "@payloadcms/ui": "3.93.0",
     "@sentry/nextjs": "^11.16.0",
+    "@vercel/schedules": "^0.0.3",
     "cross-env": "^7.0.3",
     "dotenv": "16.4.7",
     "graphql": "^16.8.1",

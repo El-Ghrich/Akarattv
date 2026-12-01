@@ -33,13 +33,12 @@ describe('analytics entity check', () => {
 
     const valid = await findValidEntityKeys(payload, [
       adView,
-      { ...adView, eventType: 'ad_click' },
+      { ...adView },
       { ...adView, entityId: '375' },
       {
         ...adView,
         entityId: '12',
         entityType: 'article',
-        eventType: 'article_view',
         slot: null,
       },
     ])

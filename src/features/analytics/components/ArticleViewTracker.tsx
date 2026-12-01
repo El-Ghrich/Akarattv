@@ -4,8 +4,10 @@ import { useEffect } from 'react'
 
 import type { Locale } from '@/i18n/routing'
 
+import { trackAnonymousArticleView } from '../client/anonymousTrack'
+import { watchArticleView } from '../client/articleViewTrigger'
 import { trackArticleView } from '../client/track'
-import { useAnalyticsConsent } from '../client/useAnalyticsConsent'
+import { useAnalyticsStream } from '../client/useAnalyticsConsent'
 
 export type ArticleViewTrackerProps = {
   articleId: string | number
@@ -14,13 +16,22 @@ export type ArticleViewTrackerProps = {
 }
 
 export function ArticleViewTracker({ articleId, locale, pagePath }: ArticleViewTrackerProps) {
-  const enabled = useAnalyticsConsent()
+  const stream = useAnalyticsStream()
 
   useEffect(() => {
-    if (!enabled) return
+    if (stream === 'off') return
 
-    trackArticleView({ articleId, locale, pagePath })
-  }, [articleId, enabled, locale, pagePath])
+    return watchArticleView({
+      articleId,
+      onView: () => {
+        if (stream === 'consent') {
+          trackArticleView({ articleId, locale, pagePath })
+        } else {
+          trackAnonymousArticleView({ articleId, locale })
+        }
+      },
+    })
+  }, [articleId, locale, pagePath, stream])
 
   return null
 }

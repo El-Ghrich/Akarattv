@@ -11,6 +11,7 @@ import {
   type AnalyticsEntityType,
   type AnalyticsLocale,
   type AnalyticsReferrerType,
+  type AnonymousEventRow,
   type ValidatedEvent,
 } from '../types'
 
@@ -120,4 +121,83 @@ export function parseEventBatch(body: unknown, now = new Date()): ParsedEventBat
     }),
     ok: true,
   }
+}
+
+const ANONYMOUS_EVENT_KEYS = new Set([
+  'entityId',
+  'entityType',
+  'eventId',
+  'eventType',
+  'locale',
+  'occurredAt',
+  'slot',
+])
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/**
+ * Anonymous events use an allow-list rather than a deny-list: any unexpected
+ * field, including an identity or context field, drops the whole event.
+ */
+const parseAnonymousEvent = (value: unknown, now: number): AnonymousEventRow | undefined => {
+  if (!isRecord(value)) return undefined
+  if (Object.keys(value).some((key) => !ANONYMOUS_EVENT_KEYS.has(key))) return undefined
+
+  const eventId = trimmed(value.eventId, 40)
+  if (!eventId || !UUID_PATTERN.test(eventId)) return undefined
+
+  const eventType = value.eventType
+  if (!isOneOf(ANALYTICS_EVENT_TYPES, eventType)) return undefined
+  if (!isOneOf(ANALYTICS_ENTITY_TYPES, value.entityType)) return undefined
+
+  const entityId = trimmed(value.entityId, 200)
+  const occurredAtValue = trimmed(value.occurredAt, 40)
+  if (!entityId || !occurredAtValue || !/^\d{4}-\d{2}-\d{2}T/.test(occurredAtValue)) {
+    return undefined
+  }
+
+  const timestamp = Date.parse(occurredAtValue)
+  if (!Number.isFinite(timestamp)) return undefined
+  if (timestamp < now - ANALYTICS_MAX_EVENT_AGE_MS) return undefined
+  if (timestamp > now + ANALYTICS_MAX_FUTURE_SKEW_MS) return undefined
+  if (!isOneOf(ANALYTICS_LOCALES, value.locale)) return undefined
+
+  const slot = trimmed(value.slot, 100)
+  if (eventType.startsWith('ad_') && !slot) return undefined
+
+  return {
+    entityId,
+    entityType: value.entityType as AnonymousEventRow['entityType'],
+    eventId,
+    eventType,
+    locale: value.locale as AnonymousEventRow['locale'],
+    occurredAt: new Date(timestamp),
+    slot: eventType.startsWith('ad_') ? slot ?? null : null,
+  }
+}
+
+export type ParsedAnonymousEventBatch =
+  | { ok: true; events: AnonymousEventRow[] }
+  | { ok: false; reason: 'invalid' }
+
+/** Repeated random ids within one batch are retries, not two independent events. */
+export function parseAnonymousEventBatch(
+  body: unknown,
+  now = new Date(),
+): ParsedAnonymousEventBatch {
+  if (!isRecord(body) || !Array.isArray(body.events)) return { ok: false, reason: 'invalid' }
+  if (body.events.length > ANALYTICS_MAX_BATCH_SIZE) return { ok: false, reason: 'invalid' }
+
+  const timestamp = now.getTime()
+  const seen = new Set<string>()
+  const events: AnonymousEventRow[] = []
+
+  for (const entry of body.events) {
+    const event = parseAnonymousEvent(entry, timestamp)
+    if (!event || seen.has(event.eventId)) continue
+
+    seen.add(event.eventId)
+    events.push(event)
+  }
+
+  return { events, ok: true }
 }

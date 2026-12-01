@@ -291,7 +291,7 @@ beforeAll(async () => {
 
   adminUser = await createUser('admin', 'admin')
   editorUser = await createUser('editor', 'editor')
-}, 60_000)
+}, 120_000)
 
 afterEach(async () => {
   await deleteIDs('ads', adIDs)

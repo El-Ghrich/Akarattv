@@ -1,0 +1,78 @@
+# Akarat TV — project brief
+
+The root ` README.md ` is still Payload starter boilerplate. This file is the short
+source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-spec.md).
+
+## Stack
+
+- Next.js 16 App Router + React 19 + Payload 3.93; Node 22+, pnpm.
+- Bilingual: `ar` (RTL, default) and `fr`; every report day uses
+  `Africa/Casablanca` (UTC+0 since 2026-09-20).
+- Collections: Users, Media, Authors, Categories, Regions, Articles, Videos,
+  Advertisers, Ads.
+- Public routes: `src/app/[locale]`; admin: `/admin`; custom report:
+  `/admin/ads-report`.
+
+## Services
+
+| Service | Use |
+| --- | --- |
+| Payload DB (`DATABASE_URL`) | Content, users, admin, jobs |
+| Analytics DB (`ANALYTICS_DATABASE_URL`) | Separate Neon Postgres; own schema and migrations |
+| Cloudflare R2 | Media; local storage fallback when unset |
+| Vercel | Hosting + schedules |
+| Sentry | Errors and performance |
+| GTM/GA4 | Consent-gated audience measurement |
+
+## Analytics essentials
+
+- Two exclusive streams: consent wins; otherwise anonymous only when
+  `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED=true` is set in production.
+  `Sec-GPC: 1` opts out of anonymous only.
+- Anonymous events carry no IP, UA, visitor hash, page path, referrer, device,
+  country, cookie or persistent id. The random UUID is a retry key only.
+- Reports read rolled-up aggregates only: never raw events, never Article/Ad
+  document writes.
+- Views, clicks and CTR are combined with explicit consented/anonymous splits.
+  Unique visitors stay consented-only, per day, never additive.
+- Beacons return empty `204` + `no-store`; failures degrade without breaking
+  pages, admin or redirects.
+- Full rules: [analytics.md](./analytics.md).
+
+## Ads essentials
+
+- Sizes, ratios, weights and safe margins: [ads-spec.md](./ads-spec.md).
+- Clicks go through `/api/ads/[id]/click`; only one stream records the click,
+  and the redirect works even if analytics fails.
+
+## Operations
+
+- Apply analytics schema with `npm run analytics:migrate`; `next build` does not
+  migrate.
+- Analytics rollup runs every 15 minutes in `Africa/Casablanca` through the
+  private function `api/analytics/maintenance`. Payload publishing still runs
+  daily at `/api/payload-jobs/run`.
+- Verify: `npx tsc --noEmit`, `npx vitest run`, `npm run build`; E2E is separate:
+  `npm run test:e2e`.
+- Known blocker: `npm run lint` fails on a pre-existing
+  `@typescript-eslint/no-empty-object-type` config mismatch.
+
+## Configuration
+
+- Payload: `DATABASE_URL`, `PAYLOAD_SECRET`, `CRON_SECRET`, optional
+  `PAYLOAD_JOBS_AUTORUN`.
+- Media: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`,
+  `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`.
+- Videos: `YOUTUBE_API_KEY`.
+- Analytics: `ANALYTICS_DATABASE_URL`, `ANALYTICS_SCHEMA`,
+  `ANALYTICS_EVENT_SECRET`.
+- Public toggles: `NEXT_PUBLIC_GTM_ID` (empty disables GTM and the consent
+  banner), `NEXT_PUBLIC_ADS_DEBUG` (local only),
+  `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED` (production only; legal sign-off
+  first).
+
+## Change rule
+
+When a change alters data flow, environment variables, schedules, privacy
+behaviour or verification commands, update this file and the relevant linked doc
+in the same change. Prefer short bullets over prose.

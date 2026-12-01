@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PUBLIC_AD, SLOT } from './fixtures'
 import { AdDeliveryClient } from '@/features/ads/components/AdDelivery'
+import { buildAdClickUrl } from '@/features/ads/lib/adClickRequest'
 
 const fetchMock = vi.fn()
 
@@ -64,7 +65,9 @@ describe('client-side ad delivery', () => {
 
     expect(stateOf(container)).toBe('loaded')
     expect(link.textContent).toContain(PUBLIC_AD.label)
-    expect(link.getAttribute('href')).toBe(PUBLIC_AD.link)
+    expect(link.getAttribute('href')).toBe(
+      buildAdClickUrl({ adId: PUBLIC_AD.id, locale: 'ar', slot: SLOT }),
+    )
     expect(link.getAttribute('rel')).toBe('sponsored noopener')
 
     const image = container.querySelector('img')

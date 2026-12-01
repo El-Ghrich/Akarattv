@@ -321,7 +321,7 @@ describe('Ads collection', () => {
     expect(JSON.stringify(slot?.admin?.components?.Description)).toMatch(/SlotHelp|AdSlotHelp/)
   })
 
-  it('exposes advertiser, slot, dates and status in the list view', () => {
+  it('exposes advertiser, slot, dates, status and analytics in the list view', () => {
     expect(config.admin?.defaultColumns).toEqual([
       'internalName',
       'advertiser',
@@ -329,6 +329,7 @@ describe('Ads collection', () => {
       'startDate',
       'endDate',
       'status',
+      'analytics',
     ])
   })
 

@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type { AdSlotKey } from '@/features/ads/content/adsRegistry'
-import { trackAdClick, trackAdView } from '@/features/analytics/client/track'
-import { useAnalyticsConsent } from '@/features/analytics/client/useAnalyticsConsent'
+import { trackAnonymousAdView } from '@/features/analytics/client/anonymousTrack'
+import { trackAdView } from '@/features/analytics/client/track'
+import { useAnalyticsStream } from '@/features/analytics/client/useAnalyticsConsent'
+import { observeAdView } from '@/features/analytics/client/viewability'
 import type { Locale } from '@/i18n/routing'
+import { buildAdClickUrl } from '@/features/ads/lib/adClickRequest'
 import { buildAdRequestUrl } from '@/features/ads/lib/adRequest'
 import type { PublicAd } from '@/features/ads/lib/adPayloadMapper'
 import { pickAdByWeight } from '@/features/ads/lib/adWeightedPick'
@@ -67,7 +70,7 @@ export function AdDeliveryClient({
   const [ad, setAd] = useState<PublicAd | null>(null)
   const [state, setState] = useState<AdState>('loading')
   const creativeRef = useRef<HTMLDivElement | null>(null)
-  const analyticsEnabled = useAnalyticsConsent()
+  const analyticsStream = useAnalyticsStream()
   const emptyState: AdState = houseAd ? 'house' : 'empty'
   const dir = locale === 'ar' ? 'rtl' : 'ltr'
   const adId = ad?.id
@@ -112,31 +115,23 @@ export function AdDeliveryClient({
   }, [category, emptyState, locale, slot])
 
   useEffect(() => {
-    if (!analyticsEnabled || adId === undefined || state !== 'loaded') return
+    if (analyticsStream === 'off' || adId === undefined || state !== 'loaded') return
 
     const node = creativeRef.current
     if (!node) return
 
-    const view = () => trackAdView({ adId, locale, slot })
-
-    if (typeof IntersectionObserver === 'undefined') {
-      view()
-      return
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-
-        observer.disconnect()
-        view()
+    return observeAdView({
+      adId,
+      onView: () => {
+        if (analyticsStream === 'consent') {
+          trackAdView({ adId, locale, slot })
+        } else {
+          trackAnonymousAdView({ adId, locale, slot })
+        }
       },
-      { threshold: 0.25 },
-    )
-    observer.observe(node)
-
-    return () => observer.disconnect()
-  }, [adId, analyticsEnabled, locale, slot, state])
+      target: node,
+    })
+  }, [adId, analyticsStream, locale, slot, state])
 
   if (state === 'loaded' && ad) {
     const desktop =
@@ -152,10 +147,7 @@ export function AdDeliveryClient({
         <div className="ad-delivery" data-ad-state="loaded" dir={dir} lang={locale} ref={creativeRef}>
           <a
             className="ad-delivery__link"
-            href={ad.link}
-            onClick={() => {
-              if (analyticsEnabled) trackAdClick({ adId: ad.id, locale, slot })
-            }}
+            href={buildAdClickUrl({ adId: ad.id, category, locale, slot })}
             rel="sponsored noopener"
             target="_blank"
           >

@@ -1,8 +1,21 @@
 {
+  "$schema": "openapi.vercel.sh/vercel.json",
   "crons": [
     {
       "path": "/api/payload-jobs/run?queue=default",
       "schedule": "0 0 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "src/app/api/analytics/maintenance/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "analytics-maintenance": {
+      "schedule": "*/15 * * * *",
+      "timezone": "Africa/Casablanca",
+      "function": "api/analytics/maintenance"
+    }
+  }
 }

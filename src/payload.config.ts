@@ -94,6 +94,15 @@ export default buildConfig({
     },
     components: {
       beforeLogin: ['@/features/auth/components/LoginChallenge#LoginChallenge'],
+      afterNavLinks: ['@/features/analytics/components/AnalyticsNavLink#AnalyticsNavLink'],
+      beforeDashboard: ['@/features/analytics/components/TopArticlesPanel#TopArticlesPanel'],
+      views: {
+        adsReport: {
+          Component: '@/features/analytics/components/AdsReport#AdsReportView',
+          exact: true,
+          path: '/ads-report',
+        },
+      },
     },
   },
   collections: [Users, Media, Authors, Categories, Regions, Articles, Videos, Advertisers, Ads],

@@ -18,7 +18,7 @@ afterAll(async () => {
 })
 
 describe('analytics schema migration', () => {
-  it('creates all three tables and their indexes, and is idempotent', async () => {
+  it('creates all five tables and their indexes, and is idempotent', async () => {
     await migrateAnalytics(pool, schema)
     await migrateAnalytics(pool, schema)
 
@@ -29,8 +29,10 @@ describe('analytics schema migration', () => {
 
     expect(tables.rows.map((row) => row.tablename)).toEqual([
       'analytics_click_claims',
+      'analytics_daily_aggregates',
       'analytics_events',
       'analytics_rate_limits',
+      'analytics_rollup_days',
     ])
 
     const eventIndexes = await pool.query<{ indexname: string }>(
@@ -51,6 +53,87 @@ describe('analytics schema migration', () => {
     expect(claimIndexes.rows.map((row) => row.indexname)).toContain(
       'analytics_click_claims_claimed_at_idx',
     )
+  }, 30_000)
+
+  it('creates the daily aggregate table keyed by every reporting dimension', async () => {
+    const columns = await pool.query<{
+      column_name: string
+      data_type: string
+      is_nullable: 'YES' | 'NO'
+    }>(
+      `SELECT column_name, data_type, is_nullable
+       FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = 'analytics_daily_aggregates'
+       ORDER BY ordinal_position`,
+      [schema],
+    )
+
+    expect(columns.rows).toEqual([
+      { column_name: 'day', data_type: 'date', is_nullable: 'NO' },
+      { column_name: 'entity_type', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'entity_id', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'event_type', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'locale', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'slot', data_type: 'text', is_nullable: 'NO' },
+      { column_name: 'views', data_type: 'integer', is_nullable: 'NO' },
+      { column_name: 'clicks', data_type: 'integer', is_nullable: 'NO' },
+      { column_name: 'unique_visitors', data_type: 'integer', is_nullable: 'NO' },
+      { column_name: 'updated_at', data_type: 'timestamp with time zone', is_nullable: 'NO' },
+    ])
+
+    const primaryKey = await pool.query<{ column_name: string }>(
+      `SELECT key_column_usage.column_name
+       FROM information_schema.table_constraints
+       JOIN information_schema.key_column_usage
+         ON key_column_usage.constraint_schema = table_constraints.constraint_schema
+        AND key_column_usage.constraint_name = table_constraints.constraint_name
+        AND key_column_usage.table_name = table_constraints.table_name
+       WHERE table_constraints.table_schema = $1
+         AND table_constraints.table_name = 'analytics_daily_aggregates'
+         AND table_constraints.constraint_type = 'PRIMARY KEY'
+       ORDER BY key_column_usage.ordinal_position`,
+      [schema],
+    )
+
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual([
+      'day',
+      'entity_type',
+      'entity_id',
+      'event_type',
+      'locale',
+      'slot',
+    ])
+  }, 30_000)
+
+  it('creates the rollup day marker table', async () => {
+    const columns = await pool.query<{ column_name: string; data_type: string }>(
+      `SELECT column_name, data_type
+       FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = 'analytics_rollup_days'
+       ORDER BY ordinal_position`,
+      [schema],
+    )
+
+    expect(columns.rows).toEqual([
+      { column_name: 'day', data_type: 'date' },
+      { column_name: 'rolled_up_at', data_type: 'timestamp with time zone' },
+    ])
+
+    const primaryKey = await pool.query<{ column_name: string }>(
+      `SELECT key_column_usage.column_name
+       FROM information_schema.table_constraints
+       JOIN information_schema.key_column_usage
+         ON key_column_usage.constraint_schema = table_constraints.constraint_schema
+        AND key_column_usage.constraint_name = table_constraints.constraint_name
+        AND key_column_usage.table_name = table_constraints.table_name
+       WHERE table_constraints.table_schema = $1
+         AND table_constraints.table_name = 'analytics_rollup_days'
+         AND table_constraints.constraint_type = 'PRIMARY KEY'
+       ORDER BY key_column_usage.ordinal_position`,
+      [schema],
+    )
+
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual(['day'])
   }, 30_000)
 
   it('rejects schema names that could inject SQL', () => {

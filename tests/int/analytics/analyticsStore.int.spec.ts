@@ -34,7 +34,9 @@ beforeEach(async () => {
   await pool.query(
     `TRUNCATE TABLE ${quoted}.analytics_events,
                     ${quoted}.analytics_rate_limits,
-                    ${quoted}.analytics_click_claims`,
+                    ${quoted}.analytics_click_claims,
+                    ${quoted}.analytics_daily_aggregates,
+                    ${quoted}.analytics_rollup_days`,
   )
 })
 
@@ -181,5 +183,145 @@ describe('analytics store', () => {
 
     await expect(store.claimClick({ ...args, slot: 'top-banner' })).resolves.toBe(true)
     await expect(store.claimClick({ ...args, slot: 'article-end' })).resolves.toBe(true)
+  }, 30_000)
+
+  it('reads only raw events inside the requested UTC window', async () => {
+    await store.writeEvents([
+      { ...event, occurredAt: new Date('2026-01-15T08:59:59.999Z'), entityId: 'before' },
+      { ...event, occurredAt: new Date('2026-01-15T09:00:00.000Z'), entityId: 'start' },
+      { ...event, occurredAt: new Date('2026-01-15T10:59:59.999Z'), entityId: 'inside' },
+      { ...event, occurredAt: new Date('2026-01-15T11:00:00.000Z'), entityId: 'end' },
+    ])
+
+    const facts = await store.readEventsForDay({
+      startUtc: new Date('2026-01-15T09:00:00.000Z'),
+      endUtc: new Date('2026-01-15T11:00:00.000Z'),
+    })
+
+    expect(facts).toEqual([
+      {
+        eventType: 'ad_view',
+        entityType: 'ad',
+        entityId: 'start',
+        locale: 'fr',
+        slot: 'article-end',
+        visitorHash: event.visitorHash,
+      },
+      {
+        eventType: 'ad_view',
+        entityType: 'ad',
+        entityId: 'inside',
+        locale: 'fr',
+        slot: 'article-end',
+        visitorHash: event.visitorHash,
+      },
+    ])
+  }, 30_000)
+
+  it('replaces daily aggregates on conflict instead of adding to them', async () => {
+    const aggregate = {
+      day: '2026-01-15',
+      entityType: 'article' as const,
+      entityId: 'article-1',
+      eventType: 'article_view' as const,
+      locale: 'fr' as const,
+      slot: '',
+      views: 1,
+      clicks: 0,
+      uniqueVisitors: 1,
+    }
+
+    await expect(store.writeDailyAggregates([aggregate])).resolves.toBe(1)
+    await expect(
+      store.writeDailyAggregates([{ ...aggregate, views: 5, uniqueVisitors: 3 }]),
+    ).resolves.toBe(1)
+
+    const result = await pool.query<Record<string, unknown>>(
+      `SELECT day::text AS day, entity_type, entity_id, event_type, locale, slot,
+              views, clicks, unique_visitors
+       FROM ${quoted}.analytics_daily_aggregates`,
+    )
+
+    expect(result.rows).toEqual([
+      {
+        day: '2026-01-15',
+        entity_type: 'article',
+        entity_id: 'article-1',
+        event_type: 'article_view',
+        locale: 'fr',
+        slot: '',
+        views: 5,
+        clicks: 0,
+        unique_visitors: 3,
+      },
+    ])
+  }, 30_000)
+
+  it('keeps ad slots as separate aggregate rows', async () => {
+    const aggregate = {
+      day: '2026-01-15',
+      entityType: 'ad' as const,
+      entityId: 'ad-1',
+      eventType: 'ad_view' as const,
+      locale: 'ar' as const,
+      slot: 'top-banner',
+      views: 2,
+      clicks: 0,
+      uniqueVisitors: 2,
+    }
+
+    await store.writeDailyAggregates([
+      aggregate,
+      { ...aggregate, slot: 'article-end', views: 1, uniqueVisitors: 1 },
+    ])
+
+    const result = await pool.query<{ slot: string }>(
+      `SELECT slot FROM ${quoted}.analytics_daily_aggregates ORDER BY slot`,
+    )
+
+    expect(result.rows.map((row) => row.slot)).toEqual(['article-end', 'top-banner'])
+  }, 30_000)
+
+  it('marks a rollup day idempotently', async () => {
+    await store.markRollupDay('2026-01-15')
+    await store.markRollupDay('2026-01-15')
+
+    const result = await pool.query<{ day: string }>(
+      `SELECT day::text AS day FROM ${quoted}.analytics_rollup_days`,
+    )
+
+    expect(result.rows).toEqual([{ day: '2026-01-15' }])
+  }, 30_000)
+
+  it('prunes only old raw events whose local day was aggregated', async () => {
+    const write = (occurredAt: Date, entityId: string) =>
+      store.writeEvents([{ ...event, occurredAt, entityId }])
+
+    await write(new Date('2026-01-01T12:00:00.000Z'), 'old-aggregated')
+    await write(new Date('2026-01-02T12:00:00.000Z'), 'old-unaggregated')
+    await write(new Date('2026-01-05T12:00:00.000Z'), 'recent-aggregated')
+
+    await store.markRollupDay('2026-01-01')
+    await store.markRollupDay('2026-01-05')
+
+    await expect(store.pruneEventsBeforeDay({ cutoffDay: '2026-01-04' })).resolves.toBe(1)
+
+    const firstPass = await pool.query<{ entity_id: string }>(
+      `SELECT entity_id FROM ${quoted}.analytics_events ORDER BY entity_id`,
+    )
+
+    expect(firstPass.rows.map((row) => row.entity_id)).toEqual([
+      'old-unaggregated',
+      'recent-aggregated',
+    ])
+
+    await store.markRollupDay('2026-01-02')
+    await expect(store.pruneEventsBeforeDay({ cutoffDay: '2026-01-04' })).resolves.toBe(1)
+
+    const secondPass = await pool.query<{ entity_id: string }>(
+      `SELECT entity_id FROM ${quoted}.analytics_events ORDER BY entity_id`,
+    )
+
+    expect(secondPass.rows.map((row) => row.entity_id)).toEqual(['recent-aggregated'])
   }, 30_000)
 })

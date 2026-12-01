@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import React from 'react'
 
 import { HomeSections } from '@/features/home/components/Home'
+import { getMostReadArticles } from '@/features/analytics/server/mostRead'
 import { routing, type Locale } from '@/i18n/routing'
 import { getHomeContent } from '@/features/home/lib/home'
 import { getHomeVideos } from '@/features/home/lib/videos'
@@ -55,11 +56,20 @@ export default async function HomePage({ params }: HomePageProps) {
   if (!hasLocale(routing.locales, locale)) notFound()
 
   const typedLocale: Locale = locale
-  const [content, videos] = await Promise.all([getHomeContent(typedLocale), getHomeVideos()])
+  const [content, videos, mostRead] = await Promise.all([
+    getHomeContent(typedLocale),
+    getHomeVideos(),
+    getMostReadArticles(typedLocale),
+  ])
 
   return (
     <main className="mx-auto flex w-full max-w-content flex-1 flex-col gap-14 px-4 py-8 sm:px-6">
-      <HomeSections content={content} locale={typedLocale} videos={videos} />
+      <HomeSections
+        content={content}
+        locale={typedLocale}
+        mostRead={mostRead}
+        videos={videos}
+      />
     </main>
   )
 }

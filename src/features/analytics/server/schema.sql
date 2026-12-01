@@ -37,3 +37,22 @@ CREATE TABLE IF NOT EXISTS analytics_click_claims (
 
 CREATE INDEX IF NOT EXISTS analytics_click_claims_claimed_at_idx
   ON analytics_click_claims (claimed_at);
+
+CREATE TABLE IF NOT EXISTS analytics_daily_aggregates (
+  day date NOT NULL,
+  entity_type text NOT NULL,
+  entity_id text NOT NULL,
+  event_type text NOT NULL,
+  locale text NOT NULL,
+  slot text NOT NULL DEFAULT '',
+  views integer NOT NULL DEFAULT 0,
+  clicks integer NOT NULL DEFAULT 0,
+  unique_visitors integer NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (day, entity_type, entity_id, event_type, locale, slot)
+);
+
+CREATE TABLE IF NOT EXISTS analytics_rollup_days (
+  day date PRIMARY KEY,
+  rolled_up_at timestamptz NOT NULL DEFAULT now()
+);

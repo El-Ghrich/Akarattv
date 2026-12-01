@@ -30,6 +30,10 @@ export const ANALYTICS_RATE_LIMIT = {
 } as const
 
 export const ANALYTICS_CLICK_DEDUPE_MS = 5_000
+export const ANALYTICS_RETENTION_DAYS = 90
+
+/** Aggregate rows use an empty slot for events that have no ad placement. */
+export const ANALYTICS_EMPTY_SLOT = ''
 
 /** A client event that passed shape validation, before identity/server fields. */
 export type ValidatedEvent = {
@@ -60,6 +64,61 @@ export type AnalyticsEventRow = {
   eventCountry: string | null
 }
 
+/** A local calendar day in Africa/Casablanca and its half-open UTC window. */
+export type AnalyticsDay = {
+  /** YYYY-MM-DD in Africa/Casablanca. */
+  day: string
+  /** Inclusive UTC instant. */
+  startUtc: Date
+  /** Exclusive UTC instant. */
+  endUtc: Date
+}
+
+/** The raw-event columns needed to rebuild one day of aggregates. */
+export type AnalyticsEventFact = {
+  eventType: AnalyticsEventType
+  entityType: AnalyticsEntityType
+  entityId: string
+  locale: AnalyticsLocale
+  slot: string | null
+  visitorHash: string
+}
+
+/** One idempotent daily aggregate row, keyed by every reporting dimension. */
+export type AnalyticsDailyAggregate = {
+  day: string
+  entityType: AnalyticsEntityType
+  entityId: string
+  eventType: AnalyticsEventType
+  locale: AnalyticsLocale
+  /** Empty string when the event has no ad slot. */
+  slot: string
+  views: number
+  clicks: number
+  uniqueVisitors: number
+}
+
+export type ReadEventsForDayArgs = {
+  startUtc: Date
+  endUtc: Date
+}
+
+export type PruneEventsBeforeDayArgs = {
+  /** Raw events on local days strictly before this YYYY-MM-DD are eligible. */
+  cutoffDay: string
+}
+
+export type ReadDailyAggregatesArgs = {
+  /** Inclusive first local day, YYYY-MM-DD. */
+  startDay: string
+  /** Inclusive last local day, YYYY-MM-DD. */
+  endDay: string
+  entityType: AnalyticsEntityType
+  /** Omit for every entity of this type. An empty list returns no rows. */
+  entityIds?: readonly string[]
+  locale?: AnalyticsLocale
+}
+
 export type ConsumeRateLimitArgs = {
   /** HMAC of the client IP. The raw IP is never stored. */
   ipHash: string
@@ -82,4 +141,12 @@ export type AnalyticsStore = {
   consumeRateLimit: (args: ConsumeRateLimitArgs) => Promise<boolean>
   /** Atomically claims one click per visitor/ad/slot inside a short window. */
   claimClick: (args: ClaimClickArgs) => Promise<boolean>
+  readEventsForDay: (args: ReadEventsForDayArgs) => Promise<AnalyticsEventFact[]>
+  /** Reads rolled-up rows only; reporting never touches raw events. */
+  readDailyAggregates: (args: ReadDailyAggregatesArgs) => Promise<AnalyticsDailyAggregate[]>
+  /** Replaces matching day rows; safe to run repeatedly for the same day. */
+  writeDailyAggregates: (rows: readonly AnalyticsDailyAggregate[]) => Promise<number>
+  markRollupDay: (day: string) => Promise<void>
+  /** Deletes only raw events on aggregated local days before the cutoff. */
+  pruneEventsBeforeDay: (args: PruneEventsBeforeDayArgs) => Promise<number>
 }

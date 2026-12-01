@@ -9,6 +9,7 @@ import React from 'react'
 import config from '@/payload.config'
 import { ArticleView } from '@/features/articles/components/ArticleView'
 import { ArticleViewTracker } from '@/features/analytics/components/ArticleViewTracker'
+import { getMostReadArticles } from '@/features/analytics/server/mostRead'
 import { JsonLd } from '@/features/seo/components/JsonLd'
 import { LiveArticle } from '@/features/articles/components/LiveArticle'
 import { getPathname } from '@/i18n/navigation'
@@ -113,6 +114,7 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
   if (!article) notFound()
 
   const latest = await getLatestArticles(locale, article.id)
+  const mostRead = await getMostReadArticles(locale)
   const t = await getTranslations({ locale, namespace: 'Article' })
   const path = articlePath(article.slug ?? slug)
   const category = typeof article.category === 'object' ? article.category : null
@@ -163,6 +165,7 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
             article={article}
             latest={latest}
             locale={locale}
+            mostRead={mostRead}
             showAdSlots={showAdSlots}
             shareUrl={shareUrl}
           />

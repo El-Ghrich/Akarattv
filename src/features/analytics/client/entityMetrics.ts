@@ -30,10 +30,8 @@ async function fetchEntityTotals(
     `/api/analytics/entity-totals?entityType=${entityType}&ids=${encodeURIComponent(ids.join(','))}`,
     { credentials: 'include' },
   )
-  console.log(response)
 
   if (!response.ok) throw new Error(`Analytics totals request failed with ${response.status}.`)
-  
 
   const body = (await response.json()) as { totals?: Record<string, EntityMetricTotals> }
 

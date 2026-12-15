@@ -1,14 +1,14 @@
 import { routing, type Locale } from '@/i18n/routing'
+import { CONTENT_TAGS } from './cacheTags'
 
 /**
  * Redirects managed in the Payload admin (the `redirects` collection created by
  * `@payloadcms/plugin-redirects`) and applied by `src/proxy.ts`.
  *
  * The proxy runs before routing, so this is the only place that can answer an
- * old URL with a real `301` instead of rendering the 404 page. Proxy fetches
- * may not use Next's data cache, so the collection is copied into a tiny
- * in-memory table with a short TTL. Editors see a change within a minute; the
- * hook on the collection still clears Next's own caches immediately.
+ * old URL with a real `301` instead of rendering the 404 page. The collection is
+ * copied into a tiny in-memory table with a 2-hour TTL, and the fetch uses Next's
+ * data cache tagged `redirects` so admin edits invalidate it immediately.
  */
 
 export type RedirectStatus = 301 | 302 | 303 | 307 | 308
@@ -58,7 +58,7 @@ const COLLECTION_PATHS: Record<string, string> = {
 
 const ALLOWED_STATUS: readonly number[] = [301, 302, 303, 307, 308]
 
-const CACHE_TTL_MS = 60_000
+const CACHE_TTL_MS = 2 * 60 * 60 * 1000
 const FETCH_TIMEOUT_MS = 3_000
 const MAX_REDIRECTS = 500
 
@@ -181,10 +181,10 @@ const fetchLookup = async (origin: string): Promise<Map<string, RedirectRule>> =
   url.searchParams.set('locale', 'all')
 
   const response = await fetch(url, {
-    cache: 'no-store',
     headers: { accept: 'application/json' },
+    next: { revalidate: CACHE_TTL_MS / 1000, tags: [CONTENT_TAGS.redirects] },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  })
+  } as RequestInit)
 
   if (!response.ok) throw new Error(`redirect lookup returned ${response.status}`)
 

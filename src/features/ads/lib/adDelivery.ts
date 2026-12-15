@@ -4,7 +4,7 @@ import { getPayload, type Payload } from 'payload'
 import config from '@/payload.config'
 import type { Locale } from '@/i18n/routing'
 
-import { AD_CACHE_SECONDS, AD_CACHE_TAGS, adCacheKeyParts } from './adCache'
+import { AD_CACHE_SECONDS, AD_CACHE_TAGS } from './adCache'
 import { buildAdEligibilityWhere } from './adEligibilityQuery'
 import type { AdRequest } from './adRequest'
 import { toPublicAd, type PublicAd } from './adPayloadMapper'
@@ -77,7 +77,7 @@ const fetchEligibleAds = async (
 const getCachedEligibleAds = unstable_cache(
   async (input: AdRequest, timeBucket: number): Promise<PublicAd[]> =>
     fetchEligibleAds(input, { now: new Date(timeBucket * AD_CACHE_SECONDS * 1000) }),
-  ['ad-delivery', ...adCacheKeyParts({ locale: 'ar', slot: 'top-banner' })],
+  ['ad-delivery'],
   {
     revalidate: AD_CACHE_SECONDS,
     tags: [...AD_CACHE_TAGS],

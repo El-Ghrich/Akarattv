@@ -168,7 +168,14 @@ describe('findRedirect', () => {
 
     expect((await findRedirect('/old', ORIGIN))?.destination).toBe('/first')
 
-    vi.setSystemTime(new Date('2026-06-01T12:01:01.000Z'))
+    // Still fresh before 2 hours: no refresh.
+    vi.setSystemTime(new Date('2026-06-01T13:59:59.000Z'))
+    const earlyWaitUntil = vi.fn()
+    expect((await findRedirect('/old', ORIGIN, earlyWaitUntil))?.destination).toBe('/first')
+    expect(earlyWaitUntil).not.toHaveBeenCalled()
+
+    // Stale after 2 hours: serve old table, refresh in background.
+    vi.setSystemTime(new Date('2026-06-01T14:00:01.000Z'))
     const waitUntil = vi.fn()
     expect((await findRedirect('/old', ORIGIN, waitUntil))?.destination).toBe('/first')
     expect(waitUntil).toHaveBeenCalledOnce()

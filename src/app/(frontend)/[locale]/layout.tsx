@@ -121,10 +121,8 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
       <body
         className={[
           'flex min-h-screen flex-col bg-canvas text-ink-900 antialiased',
-          adsDebugEnabled ? 'has-ad-overlays' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+          'has-ad-overlays',
+        ].join(' ')}
       >
         <JsonLd data={[organizationJsonLd(), websiteJsonLd(locale)]} />
         <NextIntlClientProvider>

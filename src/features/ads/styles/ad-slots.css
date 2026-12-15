@@ -1,7 +1,6 @@
 /* --------------------------------------------------------------------------
- * Ad-prep shells (Phase A). With the debug flag off nothing renders, so these
- * rules are inert in production. Logical properties only: AR and FR share one
- * stylesheet and neither needs mirrored directional overrides.
+ * Ad slot shells. Slots reserve aspect-ratio space while delivery loads and
+ * collapse when empty. Logical properties only: AR and FR share one stylesheet.
  * -------------------------------------------------------------------------- */
 
 .ad-slot {
@@ -90,7 +89,7 @@
   background: var(--color-surface);
 }
 
-.has-ad-overlays {
+.has-ad-overlays:has(.ad-slot--overlay-bar .ad-delivery:not([data-ad-state='empty'])) {
   padding-block-end: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -103,17 +102,17 @@
     aspect-ratio: var(--ad-desktop-ratio, auto);
   }
 
-  .ad-slot--mobile-hidden {
+  .ad-slot--desktop-hidden {
     display: none;
   }
 
-  .has-ad-overlays {
+  .has-ad-overlays:has(.ad-slot--overlay-bar .ad-delivery:not([data-ad-state='empty'])) {
     padding-block-end: 0;
   }
 }
 
 @media (max-width: 1023px) {
-  .ad-slot--desktop-hidden {
+  .ad-slot--mobile-hidden {
     display: none;
   }
 }

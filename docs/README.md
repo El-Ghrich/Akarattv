@@ -19,6 +19,7 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 | --- | --- |
 | Payload DB (`DATABASE_URL`) | Content, users, admin, jobs |
 | Analytics DB (`ANALYTICS_DATABASE_URL`) | Separate Postgres (provider-agnostic; e.g. Supabase/Neon); own schema and migrations |
+| Resend | Payload auth emails; shared config for future newsletter sends |
 | Cloudflare R2 | Media; local storage fallback when unset |
 | Vercel | Hosting + schedules |
 | Sentry | Errors and performance |
@@ -63,6 +64,9 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 
 - Payload: `DATABASE_URL`, `PAYLOAD_SECRET`, `CRON_SECRET`, optional
   `PAYLOAD_JOBS_AUTORUN`.
+- Email: `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, optional `RESEND_FROM_NAME`
+  (default `Akarat TV`) and staging-only `RESEND_OVERRIDE_RECIPIENT_ADDRESS`.
+  Unset means Payload's no-email fallback.
 - Media: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`,
   `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_URL`.
 - Videos: `YOUTUBE_API_KEY`.

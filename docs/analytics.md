@@ -2,9 +2,10 @@
 
 Project brief: [README.md](./README.md).
 
-First-party analytics are stored in a separate Neon Postgres database. Payload
-continues to use its own database, and the analytics tables are managed by
-`ANALYTICS_DATABASE_URL` and `ANALYTICS_SCHEMA`, never by Payload migrations.
+First-party analytics are stored in a separate Postgres database (provider-agnostic:
+Neon/Supabase/local). Payload continues to use its own database, and the analytics
+tables are managed by `ANALYTICS_DATABASE_URL` and `ANALYTICS_SCHEMA`, never by
+Payload migrations.
 
 ## Two measurement streams
 
@@ -157,7 +158,8 @@ place.
 
 Server-only environment variables:
 
-- `ANALYTICS_DATABASE_URL` — pooled Neon connection string
+- `ANALYTICS_DATABASE_URL` — analytics Postgres connection string (use Supavisor/pooler for serverless runtime)
+- `ANALYTICS_DATABASE_DIRECT_URL` — optional direct URL for migrations
 - `ANALYTICS_SCHEMA` — schema name, default `public`
 - `ANALYTICS_EVENT_SECRET` — secret used to hash consent-stream visitor identity
 - `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED` — production-only build flag; set to

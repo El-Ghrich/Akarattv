@@ -134,7 +134,7 @@ export function ArticleView({
         locale={locale}
       />
 
-      <ArticleNewsletter content={content} />
+      <ArticleNewsletter content={content} locale={locale} />
     </div>
   )
 }

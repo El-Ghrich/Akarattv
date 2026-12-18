@@ -21,8 +21,9 @@ import { ANALYTICS_TIME_ZONE } from './timezone'
 let sharedPool: Pool | undefined
 
 /**
- * Reads the server-only Neon connection string. No `NEXT_PUBLIC_` prefix is
- * used, so this value is never inlined into client bundles.
+ * Reads the server-only analytics Postgres connection string. No `NEXT_PUBLIC_`
+ * prefix is used, so this value is never inlined into client bundles.
+ * Provider-agnostic (Neon/Supabase/local): configure via env.
  */
 function analyticsPool(): Pool {
   const connectionString = process.env.ANALYTICS_DATABASE_URL
@@ -31,10 +32,12 @@ function analyticsPool(): Pool {
     throw new Error('ANALYTICS_DATABASE_URL is not set. Analytics storage is disabled.')
   }
 
+  const max = Number(process.env.ANALYTICS_POOL_MAX ?? 5)
+
   sharedPool ??= new Pool({
     connectionString,
     idleTimeoutMillis: 10_000,
-    max: 5,
+    max: Number.isFinite(max) && max > 0 ? max : 5,
   })
 
   return sharedPool

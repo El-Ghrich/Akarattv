@@ -167,13 +167,13 @@ describe('POST /api/events', () => {
     expect(analyticsStore.writeEvents).not.toHaveBeenCalled()
   })
 
-  it('drops logged-in admins', async () => {
+  it('does not exclude logged-in admins (admin/editor filter removed to reduce DB load)', async () => {
     auth.mockResolvedValue({ user: { id: 1, roles: 'admin' } })
 
     const response = await send({ events: [adEvent] })
 
     expect(response.status).toBe(204)
-    expect(analyticsStore.writeEvents).not.toHaveBeenCalled()
+    expect(analyticsStore.writeEvents).toHaveBeenCalledOnce()
   })
 
   it('drops draft articles but keeps valid ads', async () => {

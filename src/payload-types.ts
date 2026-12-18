@@ -76,6 +76,7 @@ export interface Config {
     videos: Video;
     advertisers: Advertiser;
     ads: Ad;
+    'newsletter-subscribers': NewsletterSubscriber;
     redirects: Redirect;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -94,6 +95,7 @@ export interface Config {
     videos: VideosSelect<false> | VideosSelect<true>;
     advertisers: AdvertisersSelect<false> | AdvertisersSelect<true>;
     ads: AdsSelect<false> | AdsSelect<true>;
+    'newsletter-subscribers': NewsletterSubscribersSelect<false> | NewsletterSubscribersSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -443,6 +445,20 @@ export interface Ad {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers".
+ */
+export interface NewsletterSubscriber {
+  id: number;
+  email: string;
+  locale: 'ar' | 'fr';
+  source?: string | null;
+  status: 'subscribed' | 'unsubscribed';
+  subscribedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Enter the full old path, including the language prefix, for example /ar/articles/old-slug.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -623,6 +639,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'ads';
         value: number | Ad;
+      } | null)
+    | ({
+        relationTo: 'newsletter-subscribers';
+        value: number | NewsletterSubscriber;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -894,6 +914,19 @@ export interface AdsSelect<T extends boolean = true> {
         categories?: T;
         regions?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "newsletter-subscribers_select".
+ */
+export interface NewsletterSubscribersSelect<T extends boolean = true> {
+  email?: T;
+  locale?: T;
+  source?: T;
+  status?: T;
+  subscribedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -40,6 +40,7 @@ import { Articles } from './collections/Articles'
 import { Videos } from './collections/Videos'
 import { Advertisers } from './collections/Advertisers'
 import { Ads } from './collections/Ads'
+import { NewsletterSubscribers } from './collections/NewsletterSubscribers'
 import { ImageBlock } from './blocks/ImageBlock'
 import { PullQuoteBlock } from './blocks/PullQuoteBlock'
 import { RelatedArticleBlock } from './blocks/RelatedArticleBlock'
@@ -105,7 +106,18 @@ export default buildConfig({
       },
     },
   },
-  collections: [Users, Media, Authors, Categories, Regions, Articles, Videos, Advertisers, Ads],
+  collections: [
+    Users,
+    Media,
+    Authors,
+    Categories,
+    Regions,
+    Articles,
+    Videos,
+    Advertisers,
+    Ads,
+    NewsletterSubscribers,
+  ],
   editor: lexicalEditor({
     admin: {
       // No hover "+" add-block handle and no bottom "+" paragraph button:

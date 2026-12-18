@@ -29,7 +29,7 @@ describe('analytics Vercel schedule', () => {
     const schedule = config.schedules?.[SCHEDULE_NAME]
 
     expect(schedule).toEqual({
-      schedule: '*/15 * * * *',
+      schedule: '0 * * * *',
       timezone: 'Africa/Casablanca',
       function: 'api/analytics/maintenance',
     })
@@ -51,7 +51,7 @@ describe('analytics Vercel schedule', () => {
     const schedule = config.schedules?.[SCHEDULE_NAME]
 
     expect(schedules.length).toBeLessThanOrEqual(100)
-    expect(schedule?.schedule).toBe('*/15 * * * *')
+    expect(schedule?.schedule).toBe('0 * * * *')
     expect(schedule?.timezone).toBe('Africa/Casablanca')
     expect(schedule?.jitter === undefined || schedule?.jitter === 15).toBe(true)
   })

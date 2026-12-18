@@ -175,14 +175,21 @@ describe('POST /api/anonymous-events', () => {
     expect(analyticsStore.writeAnonymousEvents).not.toHaveBeenCalled()
   })
 
-  it('drops internal users and identity-bearing fields', async () => {
+  it('does not exclude internal users, but still drops identity-bearing fields', async () => {
     auth.mockResolvedValue({ user: { id: 1, roles: 'admin' } })
     await send({ events: [articleEvent] })
-    expect(analyticsStore.writeAnonymousEvents).not.toHaveBeenCalled()
+    expect(analyticsStore.writeAnonymousEvents).toHaveBeenCalledOnce()
 
     vi.clearAllMocks()
     auth.mockResolvedValue({ user: null })
     getPayload.mockResolvedValue({ auth, find })
+    find.mockImplementation(async ({ collection }: { collection: string }) => ({
+      docs: idsIn(
+        collection === 'ads'
+          ? { id: { in: [374] } }
+          : { and: [{ id: { in: [12] } }, { _status: { equals: 'published' } }] },
+      ).map((id) => ({ id: Number(id) })),
+    }))
     analyticsStore.consumeRateLimit.mockResolvedValue(true)
     analyticsStore.writeAnonymousEvents.mockResolvedValue(0)
 

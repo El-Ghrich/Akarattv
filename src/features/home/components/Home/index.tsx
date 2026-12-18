@@ -36,7 +36,7 @@ export const HomeSections = ({ content, locale, mostRead = [], videos }: HomeSec
         </React.Fragment>
       ))}
       <MostRead items={mostRead} locale={locale} variant="section" />
-      <NewsletterBand content={content} />
+      <NewsletterBand content={content} locale={locale} />
     </>
   )
 }

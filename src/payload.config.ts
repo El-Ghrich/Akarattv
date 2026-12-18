@@ -47,6 +47,7 @@ import { RelatedArticleBlock } from './blocks/RelatedArticleBlock'
 import { YouTubeBlock } from './blocks/YouTubeBlock'
 import { InfoBoxBlock } from './blocks/InfoBoxBlock'
 import { isAdmin, isAdminOrEditor } from './access'
+import { createResendEmailAdapter } from './features/email/lib/resendEmailAdapter'
 import { adminErrorHook } from './shared/lib/adminErrorHook'
 import { revalidationTags } from './shared/lib/cacheTags'
 import { l } from './shared/lib/labels'
@@ -172,6 +173,9 @@ export default buildConfig({
       connectionString: process.env.DATABASE_URL || '',
     },
   }),
+  // Auth emails (password reset, verification, etc.). Unset locally/CI when
+  // RESEND_API_KEY or RESEND_FROM_ADDRESS is absent.
+  email: createResendEmailAdapter(),
   /**
    * Scheduled publishing is Payload's job queue: a save in the admin writes a
    * `schedulePublish` job row, and a worker applies it when its date arrives.

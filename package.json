@@ -21,6 +21,7 @@
   "dependencies": {
     "@next/third-parties": "^16.4.5",
     "@payloadcms/db-postgres": "3.93.0",
+    "@payloadcms/email-resend": "3.93.0",
     "@payloadcms/live-preview-react": "3.93.0",
     "@payloadcms/next": "3.93.0",
     "@payloadcms/plugin-redirects": "3.93.0",

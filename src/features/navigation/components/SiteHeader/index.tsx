@@ -2,8 +2,9 @@ import Image from 'next/image'
 import React from 'react'
 
 import { LocaleSwitcher } from '@/features/navigation/components/LocaleSwitcher'
-import { CalendarIcon, GlobeIcon, MenuIcon, SearchIcon, TrendUpIcon } from '@/shared/ui/icons'
+import { CalendarIcon, GlobeIcon, MenuIcon } from '@/shared/ui/icons'
 import { SiteNav } from '@/features/navigation/components/SiteHeader/SiteNav'
+import { SearchDialog } from '@/features/search/components/SearchDialog'
 import { homeContent } from '@/features/home/content'
 import type { LocaleAlternate } from '@/i18n/alternates'
 import { Link } from '@/i18n/navigation'
@@ -106,13 +107,15 @@ export async function SiteHeader({
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <button
-              aria-label={content.search}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-gold-300 transition-colors hover:bg-green-800 hover:text-white"
-              type="button"
-            >
-              <SearchIcon className="h-[22px] w-[22px]" />
-            </button>
+            <SearchDialog
+              labels={{
+                close: locale === 'ar' ? 'إغلاق' : 'Fermer',
+                noResults: locale === 'ar' ? 'لا توجد نتائج' : 'Aucun résultat',
+                placeholder: locale === 'ar' ? 'ابحث عن مقال...' : 'Rechercher un article...',
+                title: content.search,
+              }}
+              locale={locale}
+            />
 
             <a
               className="hidden h-10 items-center justify-center rounded-card bg-gold-500 px-4 font-headline text-[13px] font-bold text-green-950 shadow-sm transition-colors hover:bg-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-500 focus:ring-offset-2 sm:inline-flex"

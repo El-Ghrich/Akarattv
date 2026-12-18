@@ -1,8 +1,5 @@
 import type { Payload } from 'payload'
 
-import { isAdminOrEditor } from '@/access'
-import type { User } from '@/payload-types'
-
 import {
   ANALYTICS_RATE_LIMIT,
   type AnalyticsEventRow,
@@ -86,15 +83,8 @@ export async function ingestEventBatch({
 
   if (!allowed) return result('rate-limited')
 
-  try {
-    const auth = typeof payload.auth === 'function' ? await payload.auth({ headers }) : null
-    const user = auth?.user as User | null | undefined
-
-    if (user && isAdminOrEditor({ req: { user } })) return result('internal')
-  } catch {
-    // A failed cookie lookup is treated like anonymous traffic; the beacon
-    // still returns success and the event is judged on its own validity.
-  }
+  // Admin/editor exclusion intentionally removed to avoid an extra Payload auth DB
+  // lookup on every public beacon. Public analytics may include internal traffic.
 
   let events = parsed.events
   try {
@@ -167,14 +157,8 @@ export async function ingestAnonymousEventBatch({
 
   if (!allowed) return result('rate-limited')
 
-  try {
-    const auth = typeof payload.auth === 'function' ? await payload.auth({ headers }) : null
-    const user = auth?.user as User | null | undefined
-
-    if (user && isAdminOrEditor({ req: { user } })) return result('internal')
-  } catch {
-    // Cookie lookup failures are treated like ordinary anonymous traffic.
-  }
+  // Admin/editor exclusion intentionally removed to avoid an extra Payload auth DB
+  // lookup on every public beacon. Public analytics may include internal traffic.
 
   let events = parsed.events
   try {

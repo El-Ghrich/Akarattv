@@ -18,7 +18,7 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 | Service | Use |
 | --- | --- |
 | Payload DB (`DATABASE_URL`) | Content, users, admin, jobs |
-| Analytics DB (`ANALYTICS_DATABASE_URL`) | Separate Neon Postgres; own schema and migrations |
+| Analytics DB (`ANALYTICS_DATABASE_URL`) | Separate Postgres (provider-agnostic; e.g. Supabase/Neon); own schema and migrations |
 | Cloudflare R2 | Media; local storage fallback when unset |
 | Vercel | Hosting + schedules |
 | Sentry | Errors and performance |
@@ -47,11 +47,13 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 
 ## Operations
 
+- On a fresh Payload database run `npm run payload -- migrate`; `next build`
+  does not migrate. Generated migrations live in `src/migrations`.
 - Apply analytics schema with `npm run analytics:migrate`; `next build` does not
   migrate.
-- Analytics rollup runs every 15 minutes in `Africa/Casablanca` through the
-  private function `api/analytics/maintenance`. Payload publishing still runs
-  daily at `/api/payload-jobs/run`.
+- Analytics rollup runs hourly (`0 * * * *`) in `Africa/Casablanca` through the
+  private function `api/analytics/maintenance` (reduced to limit free-tier DB load).
+  Payload publishing still runs daily at `/api/payload-jobs/run`.
 - Verify: `npx tsc --noEmit`, `npx vitest run`, `npm run build`; E2E is separate:
   `npm run test:e2e`.
 - Known blocker: `npm run lint` fails on a pre-existing

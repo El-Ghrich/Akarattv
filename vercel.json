@@ -13,7 +13,7 @@
   },
   "schedules": {
     "analytics-maintenance": {
-      "schedule": "*/15 * * * *",
+      "schedule": "0 * * * *",
       "timezone": "Africa/Casablanca",
       "function": "api/analytics/maintenance"
     }

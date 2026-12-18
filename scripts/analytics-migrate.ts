@@ -4,10 +4,14 @@ import { Pool } from 'pg'
 
 import { migrateAnalytics } from '../src/features/analytics/server/migrate'
 
-const connectionString = process.env.ANALYTICS_DATABASE_URL
+// Prefer a direct (non-pooler) connection for migrations when provided.
+const connectionString =
+  process.env.ANALYTICS_DATABASE_DIRECT_URL ?? process.env.ANALYTICS_DATABASE_URL
 
 if (!connectionString) {
-  throw new Error('ANALYTICS_DATABASE_URL is not set. Add the Neon analytics URL to .env.')
+  throw new Error(
+    'ANALYTICS_DATABASE_URL is not set. Add the analytics Postgres URL to .env (Supabase/Neon/local).',
+  )
 }
 
 const pool = new Pool({ connectionString })

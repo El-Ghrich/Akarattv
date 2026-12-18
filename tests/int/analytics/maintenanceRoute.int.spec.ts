@@ -24,7 +24,7 @@ const scheduleRequest = (scheduledAt = '2026-11-30T12:00:00.000Z') =>
       'ce-vssnamespace': 'production',
       'ce-vssscheduledat': scheduledAt,
       'ce-vssschedulesource': 'static',
-      'ce-vssexpression': '*/15 * * * *',
+      'ce-vssexpression': '0 * * * *',
     },
   })
 

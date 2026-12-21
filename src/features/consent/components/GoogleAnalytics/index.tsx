@@ -9,7 +9,7 @@ import { usePathname } from '@/i18n/navigation'
 import { gtmContainerId } from '@/features/consent/lib/analytics'
 
 /** Paths that must never be measured, even if a container ID is configured. */
-const EXCLUDED_PATH_PREFIXES = ['/admin', '/api', '/my-route', '/preview']
+const EXCLUDED_PATH_PREFIXES = ['/idara', '/api', '/my-route', '/preview']
 
 /** Payload live preview and draft URLs carry one of these query keys. */
 const PREVIEW_QUERY_KEYS = ['preview', 'draft', 'vercel-preview']

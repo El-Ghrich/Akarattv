@@ -21,6 +21,7 @@ import {
   organizationJsonLd,
   openGraphLocale,
   siteName,
+  siteRobots,
   websiteJsonLd,
 } from '@/features/seo/lib/seo'
 import { getServerURL } from '@/features/seo/lib/serverURL'
@@ -88,6 +89,7 @@ export async function generateMetadata({
     },
     manifest: '/manifest.json',
     metadataBase: serverURL ? new URL(serverURL) : undefined,
+    robots: siteRobots(),
     openGraph: {
       description,
       locale: openGraphLocale(locale),

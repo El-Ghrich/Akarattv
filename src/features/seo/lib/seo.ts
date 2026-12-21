@@ -3,6 +3,7 @@ import type { LocaleAlternate } from '@/i18n/alternates'
 import { getPathname } from '@/i18n/navigation'
 import { routing, type Locale } from '@/i18n/routing'
 import type { Article, Author, Category, Media } from '@/payload-types'
+import { shouldNoindex } from '@/features/seo/lib/noindex'
 import { getServerURL } from '@/features/seo/lib/serverURL'
 
 /**
@@ -31,6 +32,13 @@ export const absoluteURL = (path: string): string => {
 
   return `${siteURL()}${path.startsWith('/') ? '' : '/'}${path}`
 }
+
+/**
+ * Page-level `robots` metadata. Returns `undefined` once indexing is allowed so
+ * the pages fall back to the normal indexable behaviour.
+ */
+export const siteRobots = (): { follow: false; index: false } | undefined =>
+  shouldNoindex() ? { index: false, follow: false } : undefined
 
 export const siteName = (locale: Locale): string => homeContent[locale].header.siteName
 

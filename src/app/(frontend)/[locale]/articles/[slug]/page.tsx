@@ -22,6 +22,7 @@ import {
   newsArticleJsonLd,
   openGraphLocale,
   siteName,
+  siteRobots,
 } from '@/features/seo/lib/seo'
 import { articlePath, categoryPath, decodeSlug } from '@/shared/lib/urls'
 
@@ -46,7 +47,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     const t = await getTranslations({ locale, namespace: 'Article' })
 
     return {
-      robots: preview ? { follow: false, index: false } : undefined,
+      robots: preview ? { follow: false, index: false } : siteRobots(),
       title: t('notFound'),
     }
   }
@@ -81,7 +82,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: 'article',
       url: path,
     },
-    robots: preview ? { follow: false, index: false } : undefined,
+    robots: preview ? { follow: false, index: false } : siteRobots(),
     title: article.title,
     twitter: {
       card: 'summary_large_image',

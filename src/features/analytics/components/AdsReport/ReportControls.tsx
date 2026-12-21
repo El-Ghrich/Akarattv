@@ -40,7 +40,7 @@ export function ReportControls({
 
     if (state.advertiser) params.set('advertiser', state.advertiser)
 
-    router.push(`/admin/ads-report?${params.toString()}`)
+    router.push(`/idara/ads-report?${params.toString()}`)
   }
 
   return (

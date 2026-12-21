@@ -52,7 +52,7 @@ describe('getPopupEligibility', () => {
   })
 
   it('excludes admin and legal routes in both locales', () => {
-    expect(check({ pathname: '/admin/users' }).reason).toBe('excluded-route')
+    expect(check({ pathname: '/idara/users' }).reason).toBe('excluded-route')
     expect(check({ pathname: '/fr/privacy' }).reason).toBe('excluded-route')
     expect(check({ pathname: '/ar/editorial-policy' }).reason).toBe('excluded-route')
   })

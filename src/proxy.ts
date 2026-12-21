@@ -42,8 +42,9 @@ export default async function proxy(request: NextRequest, event: NextFetchEvent)
 
 export const config = {
   /*
-   * Payload owns `/admin` and `/api`, and `my-route` is a plain route handler.
-   * Paths containing a dot (favicon, files) are skipped as well.
+   * Payload owns `/idara` and `/api`; `/admin` is retired and must 404 rather
+   * than pick up a locale prefix. `my-route` is a plain route handler. Paths
+   * containing a dot (favicon, files) are skipped as well.
    */
-  matcher: '/((?!api|admin|my-route|_next|_vercel|.*\\..*).*)',
+  matcher: '/((?!api|idara|admin|my-route|_next|_vercel|.*\\..*).*)',
 }

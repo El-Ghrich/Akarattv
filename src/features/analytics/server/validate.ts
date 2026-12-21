@@ -15,7 +15,7 @@ import {
   type ValidatedEvent,
 } from '../types'
 
-const INTERNAL_PATH_PREFIXES = ['/admin', '/api', '/my-route', '/preview']
+const INTERNAL_PATH_PREFIXES = ['/idara', '/api', '/my-route', '/preview']
 const PREVIEW_QUERY = /(?:^|[?&])(?:preview|draft|vercel-preview)=/i
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

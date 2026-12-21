@@ -5,6 +5,8 @@ import createNextIntlPlugin from 'next-intl/plugin'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { shouldNoindex } from './src/features/seo/lib/noindex'
+
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
@@ -113,12 +115,24 @@ const nextConfig: NextConfig = {
       value: 'public, max-age=2592000, stale-while-revalidate=86400',
     }
 
-    return [
+    const rules = [
       '/bg-960.webp',
       '/bg-1920.webp',
       '/bg-youtube-960.webp',
       '/bg-youtube-1920.webp',
     ].map((source) => ({ headers: [cacheControl], source }))
+
+    if (shouldNoindex()) {
+      // Defence in depth: even a page that sets its own robots metadata still
+      // gets the staging header. Remove by setting SEO_NOINDEX=false and
+      // redeploying once the real domain is live.
+      rules.unshift({
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        source: '/:path*',
+      })
+    }
+
+    return rules
   },
 }
 

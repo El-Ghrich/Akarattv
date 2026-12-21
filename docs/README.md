@@ -1,7 +1,8 @@
 # Akarat TV — project brief
 
 The root ` README.md ` is still Payload starter boilerplate. This file is the short
-source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-spec.md).
+source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-spec.md) ·
+[SEO](./seo.md).
 
 ## Stack
 
@@ -10,8 +11,10 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
   `Africa/Casablanca` (UTC+0 since 2026-09-20).
 - Collections: Users, Media, Authors, Categories, Regions, Articles, Videos,
   Advertisers, Ads.
-- Public routes: `src/app/[locale]`; admin: `/admin`; custom report:
-  `/admin/ads-report`.
+- Public routes: `src/app/[locale]`; admin: `/idara`; custom report:
+  `/idara/ads-report`. Old `/admin` intentionally 404s (no redirect).
+- Bilingual editing: use Payload's built-in **Copy to locale** action; there is
+  no custom side-by-side editor. See [SEO](./seo.md#bilingual-editing).
 
 ## Services
 
@@ -63,7 +66,8 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 ## Configuration
 
 - Payload: `DATABASE_URL`, `PAYLOAD_SECRET`, `CRON_SECRET`, optional
-  `PAYLOAD_JOBS_AUTORUN`.
+  `PAYLOAD_JOBS_AUTORUN` and `NEXT_PUBLIC_SERVER_URL` (canonical origin; also
+  used for Payload auth links). See [SEO](./seo.md).
 - Email: `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, optional `RESEND_FROM_NAME`
   (default `Akarat TV`) and staging-only `RESEND_OVERRIDE_RECIPIENT_ADDRESS`.
   Unset means Payload's no-email fallback.
@@ -72,6 +76,9 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 - Videos: `YOUTUBE_API_KEY`.
 - Analytics: `ANALYTICS_DATABASE_URL`, `ANALYTICS_SCHEMA`,
   `ANALYTICS_EVENT_SECRET`.
+- SEO: `SEO_NOINDEX=true` keeps every page out of search results while content
+  is added; set `SEO_NOINDEX=false` and `NEXT_PUBLIC_SERVER_URL` together at
+  launch, then redeploy. See [SEO](./seo.md).
 - Public toggles: `NEXT_PUBLIC_GTM_ID` (empty disables GTM and the consent
   banner), `NEXT_PUBLIC_ADS_DEBUG` (local only),
   `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED` (production only; legal sign-off

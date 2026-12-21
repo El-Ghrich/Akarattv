@@ -44,7 +44,7 @@ const createReq = (options: { ip?: string; url?: string; language?: string } = {
     i18n: { language: options.language ?? 'fr' },
     payload: { kv },
     responseHeaders: new Headers(),
-    url: options.url ?? 'http://localhost/admin/login',
+    url: options.url ?? 'http://localhost/idara/login',
   } as never
 }
 
@@ -174,10 +174,10 @@ describe('serializeCookie / clearChallengeCookies', () => {
 
 describe('isLoginRequest', () => {
   it('matches only paths ending in /login', () => {
-    expect(isLoginRequest(createReq({ url: 'http://localhost/admin/login' }))).toBe(true)
-    expect(isLoginRequest(createReq({ url: 'http://localhost/admin/login?next=/' }))).toBe(true)
-    expect(isLoginRequest(createReq({ url: 'http://localhost/admin' }))).toBe(false)
-    expect(isLoginRequest(createReq({ url: 'http://localhost/admin/login/' }))).toBe(false)
+    expect(isLoginRequest(createReq({ url: 'http://localhost/idara/login' }))).toBe(true)
+    expect(isLoginRequest(createReq({ url: 'http://localhost/idara/login?next=/' }))).toBe(true)
+    expect(isLoginRequest(createReq({ url: 'http://localhost/idara' }))).toBe(false)
+    expect(isLoginRequest(createReq({ url: 'http://localhost/idara/login/' }))).toBe(false)
     expect(isLoginRequest(createReq({ url: '' }))).toBe(false)
     expect(isLoginRequest(createReq({ url: 'http://[' }))).toBe(false)
   })

@@ -197,7 +197,7 @@ report; the reporting layer does not expose a period-unique number.
 
 ### Advertising report
 
-`/admin/ads-report` is a custom admin view, linked from the admin navigation
+`/idara/ads-report` is a custom admin view, linked from the admin navigation
 and visible only to admins. It shows, for the selected range:
 
 - combined totals for views, clicks and CTR, each labelled with its

@@ -94,6 +94,13 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    // Obscurity only: the admin is still protected by Payload auth.
+    meta: {
+      robots: {
+        index: false,
+        follow: false,
+      },
+    },
     components: {
       beforeLogin: ['@/features/auth/components/LoginChallenge#LoginChallenge'],
       afterNavLinks: ['@/features/analytics/components/AnalyticsNavLink#AnalyticsNavLink'],
@@ -107,6 +114,11 @@ export default buildConfig({
       },
     },
   },
+  routes: {
+    admin: '/idara',
+  },
+  // Used by Payload auth emails (password reset, verification) when configured.
+  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || undefined,
   collections: [
     Users,
     Media,

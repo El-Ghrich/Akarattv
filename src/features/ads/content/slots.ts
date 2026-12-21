@@ -143,7 +143,7 @@ export const adSlots = {
       alternativeTrigger: { seconds: 20, scrollPercent: 50 },
       frequency: 'once-per-session',
       dismissalCooldownHours: 24,
-      excludedRoutes: ['/admin', '/preview', ...legalRoutes],
+      excludedRoutes: ['/idara', '/preview', ...legalRoutes],
       previewQueryKeys,
       waitForConsentDecision: true,
     },

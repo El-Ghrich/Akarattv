@@ -47,7 +47,7 @@ describe('ad slot registry', () => {
     expect(placement.dismissalCooldownHours).toBe(24)
     expect(placement.waitForConsentDecision).toBe(true)
     expect(placement.previewQueryKeys).toEqual(['preview', 'draft', 'vercel-preview'])
-    for (const route of ['/admin', '/preview', '/privacy', '/terms', '/editorial-policy']) {
+    for (const route of ['/idara', '/preview', '/privacy', '/terms', '/editorial-policy']) {
       expect(placement.excludedRoutes).toContain(route)
     }
   })

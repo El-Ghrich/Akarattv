@@ -131,7 +131,7 @@ describe('JSON-LD builders', () => {
       '@type': 'Organization',
       '@id': `${SITE}/#organization`,
       url: SITE,
-      logo: { '@type': 'ImageObject', url: `${SITE}/akarattv-white.png` },
+      logo: { '@type': 'ImageObject', url: `${SITE}/logo-green.png` },
     })
   })
 

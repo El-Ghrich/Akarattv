@@ -59,9 +59,9 @@ export async function SiteFooter({ alternates, locale }: SiteFooterProps) {
                 <Image
                   alt={content.header.siteName}
                   className="h-9 w-auto"
-                  height={391}
-                  src="/akarattv-white.png"
-                  width={742}
+                  height={1207}
+                  src="/logo-white.svg"
+                  width={1237}
                 />
 
             </Link>

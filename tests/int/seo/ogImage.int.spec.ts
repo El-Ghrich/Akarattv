@@ -1,81 +1,114 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment node
 
-import { clamp, inlineImage } from '@/features/seo/components/ogImage/image'
+import { readFile } from 'node:fs/promises'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
+import sharp from 'sharp'
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  renderArticleOgImage,
+  renderLogoOgImage,
+} from '@/features/seo/components/ogImage/serve'
+import { OG_ALT, OG_CONTENT_TYPE, OG_SIZE } from '@/features/seo/components/ogImage/theme'
+
+const pngBuffer = async (color = '#0f2e04') =>
+  sharp({ create: { width: 1600, height: 900, channels: 3, background: color } })
+    .png()
+    .toBuffer()
+
+const responseMeta = async (response: Response) => {
+  const bytes = Buffer.from(await response.arrayBuffer())
+  const metadata = await sharp(bytes).metadata()
+
+  return { bytes, metadata }
+}
+
+describe('logo-only OG image', () => {
+  it('returns a 1200x630 PNG with only the logo and no text', async () => {
+    const response = await renderLogoOgImage()
+    const { bytes, metadata } = await responseMeta(response)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe(OG_CONTENT_TYPE)
+    expect(response.headers.get('cache-control')).toContain('max-age=3600')
+    expect(metadata.format).toBe('png')
+    expect(metadata.width).toBe(OG_SIZE.width)
+    expect(metadata.height).toBe(OG_SIZE.height)
+    expect(bytes.byteLength).toBeGreaterThan(1000)
+  })
+
+  it('reuses the cached logo buffer on subsequent requests', async () => {
+    const first = await renderLogoOgImage()
+    const second = await renderLogoOgImage()
+
+    expect(Buffer.from(await first.arrayBuffer())).toEqual(Buffer.from(await second.arrayBuffer()))
+  })
 })
 
-const imageResponse = (bytes: Uint8Array, contentType = 'image/png; charset=utf-8', ok = true) => ({
-  ok,
-  arrayBuffer: async () => bytes.buffer,
-  headers: { get: (name: string) => (name === 'content-type' ? contentType : null) },
+describe('article hero OG image', () => {
+  it('returns the hero image cropped to 1200x630 without overlays', async () => {
+    const hero = await pngBuffer('#4466aa')
+    const fetchImage = vi.fn().mockResolvedValue({ buffer: hero })
+
+    const response = await renderArticleOgImage('https://r2.example/hero.jpg', fetchImage)
+    const { bytes, metadata } = await responseMeta(response)
+
+    expect(fetchImage).toHaveBeenCalledWith('https://r2.example/hero.jpg')
+    expect(response.headers.get('content-type')).toBe(OG_CONTENT_TYPE)
+    expect(metadata.format).toBe('png')
+    expect(metadata.width).toBe(OG_SIZE.width)
+    expect(metadata.height).toBe(OG_SIZE.height)
+    const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true })
+    expect([data[0], data[1], data[2]]).toEqual([0x44, 0x66, 0xaa])
+    expect(info.channels).toBeGreaterThanOrEqual(3)
+  })
+
+  it('falls back to the logo when there is no hero or the fetch fails', async () => {
+    const logo = await responseMeta(await renderLogoOgImage())
+
+    for (const args of [
+      [undefined, vi.fn()],
+      ['https://r2.example/missing.jpg', vi.fn().mockRejectedValue(new Error('offline'))],
+    ] as const) {
+      const response = await renderArticleOgImage(args[0], args[1])
+      const { bytes } = await responseMeta(response)
+
+      expect(bytes).toEqual(logo.bytes)
+    }
+  })
 })
 
-describe('clamp', () => {
-  it('collapses whitespace and trims', () => {
-    expect(clamp('  Un   titre\ncompact  ', 100)).toBe('Un titre compact')
-    expect(clamp('', 10)).toBe('')
+describe('opengraph-image routes', () => {
+  const readRoute = async (relativePath: string) =>
+    readFile(process.cwd() + '/' + relativePath, 'utf8')
+
+  it('uses the logo card for home, category and region pages', async () => {
+    for (const file of [
+      'src/app/(frontend)/[locale]/opengraph-image.tsx',
+      'src/app/(frontend)/[locale]/categories/[slug]/opengraph-image.tsx',
+      'src/app/(frontend)/[locale]/regions/[slug]/opengraph-image.tsx',
+    ]) {
+      const route = await readRoute(file)
+
+      expect(route, file).toContain('renderLogoOgImage()')
+      expect(route, file).toContain(`export const alt = OG_ALT`)
+      expect(route, file).not.toContain('renderOgImage')
+    }
   })
 
-  it('leaves short text untouched', () => {
-    expect(clamp('abcdef', 6)).toBe('abcdef')
-    expect(clamp('abc', 6)).toBe('abc')
+  it('uses only the article hero for article pages', async () => {
+    const route = await readRoute('src/app/(frontend)/[locale]/articles/[slug]/opengraph-image.tsx')
+
+    expect(route).toContain('renderArticleOgImage')
+    expect(route).toContain('mediaURL(article?.heroImage)')
+    expect(route).not.toContain('renderOgImage')
+    expect(route).not.toContain('category')
   })
 
-  it('truncates with an ellipsis and strips trailing spaces', () => {
-    expect(clamp('abcdefghij', 5)).toBe('abcd…')
-    // Whitespace is collapsed before truncation, leaving "abc " to trim.
-    expect(clamp('abc   def', 5)).toBe('abc…')
-    expect(clamp('abc', 1)).toBe('…')
-  })
-})
+  it('traces the logo SVG instead of the old card fonts', async () => {
+    const config = await readRoute('next.config.ts')
 
-describe('inlineImage', () => {
-  it('returns null without fetching when no URL is given', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-
-    expect(await inlineImage(undefined)).toBe(null)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('turns bytes into a data URI and caches the result', async () => {
-    const bytes = new Uint8Array([1, 2, 3, 4])
-    const fetchMock = vi.fn().mockResolvedValue(imageResponse(bytes))
-    vi.stubGlobal('fetch', fetchMock)
-    const url = 'https://images.example/og-cache-test.png'
-
-    const first = await inlineImage(url)
-    const second = await inlineImage(url)
-
-    expect(first).toBe(`data:image/png;base64,${Buffer.from(bytes).toString('base64')}`)
-    expect(second).toBe(first)
-    expect(fetchMock).toHaveBeenCalledOnce()
-  })
-
-  it('uses the default content type when the header is missing', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(imageResponse(new Uint8Array([1]), null as never)))
-
-    expect(await inlineImage('https://images.example/no-content-type.png')).toMatch(/^data:image\/jpeg;base64,/)
-  })
-
-  it('returns null on a non-ok response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(imageResponse(new Uint8Array([1]), 'image/png', false)))
-
-    expect(await inlineImage('https://images.example/not-ok.png')).toBe(null)
-  })
-
-  it('rejects payloads larger than 6MB', async () => {
-    const bytes = new Uint8Array(6_000_001)
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(imageResponse(bytes)))
-
-    expect(await inlineImage('https://images.example/too-large.png')).toBe(null)
-  })
-
-  it('returns null when the fetch throws', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
-
-    expect(await inlineImage('https://images.example/offline.png')).toBe(null)
+    expect(config).toContain("'./public/logo-green.svg'")
+    expect(config).not.toContain('src/fonts')
   })
 })

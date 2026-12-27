@@ -184,6 +184,10 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
     },
+    // Vitest runs against the migrated schema with local storage (no S3
+    // columns). Pushing the dev schema would try to drop those columns and
+    // block on an interactive data-loss prompt, so skip it in tests.
+    push: process.env.VITEST ? false : undefined,
   }),
   // Auth emails (password reset, verification, etc.). Unset locally/CI when
   // RESEND_API_KEY or RESEND_FROM_ADDRESS is absent.

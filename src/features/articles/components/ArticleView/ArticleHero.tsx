@@ -28,8 +28,8 @@ export function ArticleHero({ image, title }: { image: Media | null; title: stri
         />
       </div>
       {image.caption ? (
-        <figcaption className="flex flex-col justify-between gap-2 border-t border-line bg-surface p-3.5 text-meta text-ink-500 sm:flex-row sm:items-center">
-          <span className="font-semibold text-ink-700">{image.caption}</span>
+        <figcaption className="px-4 py-2.5 text-center text-xs font-normal leading-relaxed text-white/50">
+          {image.caption}
         </figcaption>
       ) : null}
     </figure>

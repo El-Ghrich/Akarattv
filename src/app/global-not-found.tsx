@@ -43,7 +43,7 @@ export default async function GlobalNotFound() {
       <body className="flex min-h-screen flex-col bg-green-950 text-white antialiased">
         <header className="flex items-center justify-between border-b border-white/10 bg-green-950 px-4 py-4 sm:px-6">
           <a aria-label="Akarat TV" href={`/${locale}`}>
-            <img alt="Akarat TV" className="h-8 w-auto" src="/akarattv-white.png" />
+            <img alt="Akarat TV" className="h-8 w-auto" src="/logo-white.svg" />
           </a>
           <nav aria-label={locale === 'ar' ? 'تغيير اللغة' : 'Changer de langue'} className="flex items-center gap-3 text-meta font-bold">
             <a

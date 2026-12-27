@@ -58,8 +58,19 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 - Analytics rollup runs hourly (`0 * * * *`) in `Africa/Casablanca` through the
   private function `api/analytics/maintenance` (reduced to limit free-tier DB load).
   Payload publishing still runs daily at `/api/payload-jobs/run`.
+- Brand assets: `public/logo-green.svg` and `public/logo-white.svg` are the
+  canonical logos. After replacing them, run
+  `node scripts/generate-brand-assets.mjs` to regenerate the PNG rasters,
+  favicons and PWA icons. Share images use the logo alone (or the article hero
+  on article pages); see [SEO](./seo.md).
 - Verify: `npx tsc --noEmit`, `npx vitest run`, `npm run build`; E2E is separate:
   `npm run test:e2e`.
+- Vitest clears the `R2_*` variables in `vitest.setup.ts`, so all test uploads
+  go to local disk (`/media`, gitignored) and never touch the production R2
+  bucket. Dev and production still use R2. `payload.config.ts` also skips the
+  dev schema push under `VITEST` so the missing S3 columns never trigger an
+  interactive data-loss prompt; run `npm run payload -- migrate` after schema
+  changes.
 - Known blocker: `npm run lint` fails on a pre-existing
   `@typescript-eslint/no-empty-object-type` config mismatch.
 

@@ -26,7 +26,7 @@ const formatDate = (locale: Locale): string =>
     year: 'numeric',
   }).format(new Date())
 
-const logo = '/akarattv-white.png'
+const logo = '/logo-white.svg'
 
 /**
  * Rendered by the locale layout. The layout resolves the page alternates from
@@ -96,10 +96,10 @@ export async function SiteHeader({
                   alt={content.siteName}
                   className="h-9 w-auto sm:h-11"
                   // Above the fold, but far too small to deserve a preload.
-                  height={391}
+                  height={1207}
                   loading="eager"
                   src={logo}
-                  width={742}
+                  width={1237}
                 />
             </Link>
 

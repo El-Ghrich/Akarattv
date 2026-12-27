@@ -49,9 +49,11 @@ a security boundary. `robots.txt` disallows both paths for stale links.
   category/info pages; alternates are only emitted when both locales exist.
 - JSON-LD graphs: `NewsArticle`, `BreadcrumbList`, `Organization`, `WebSite`
   and info-page schemas from `src/features/seo/lib/seo.ts`.
-- Dynamic Open Graph images for home, article, category and region routes.
-  There is no separate `twitter-image` file: the `opengraph-image` output is
-  the share image; add a `twitter-image.tsx` only if a distinct X card is wanted.
+- Open Graph images (1200×630 PNG): the website logo alone on home, category,
+  region and info pages; the article hero image alone on article pages (with
+  the logo as fallback when no hero loads). No generated text overlays. There
+  is no separate `twitter-image` file: the `opengraph-image` output is the
+  share image; add a `twitter-image.tsx` only if a distinct X card is wanted.
 - `/sitemap.xml` (hourly, one URL per locale with alternates).
 - `/news-sitemap.xml` (Google News, last 48 hours, both locales).
 - Per-locale `/ar/rss.xml` and `/fr/rss.xml`, plus per-category RSS feeds.

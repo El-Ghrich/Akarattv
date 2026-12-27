@@ -17,7 +17,7 @@ import { getServerURL } from '@/features/seo/lib/serverURL'
 
 export type JsonLdObject = Record<string, unknown>
 
-const LOGO_PATH = '/akarattv-white.png'
+const LOGO_PATH = '/logo-green.png'
 
 const ORGANIZATION_NAME = 'Akarat TV'
 

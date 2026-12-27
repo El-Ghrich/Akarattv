@@ -1,34 +1,11 @@
-import { hasLocale } from 'next-intl'
-import { getTranslations } from 'next-intl/server'
-
-import { routing } from '@/i18n/routing'
-import { getRegionPage } from '@/features/regions/lib/regions'
-import { OG_ALT, OG_CONTENT_TYPE, OG_SIZE, renderOgImage } from '@/features/seo/components/ogImage'
-import { decodeSlug } from '@/shared/lib/urls'
+import { renderLogoOgImage } from '@/features/seo/components/ogImage/serve'
+import { OG_ALT, OG_CONTENT_TYPE, OG_SIZE } from '@/features/seo/components/ogImage/theme'
 
 export const alt = OG_ALT
 export const size = OG_SIZE
 export const contentType = OG_CONTENT_TYPE
 export const revalidate = 3600
 
-type ImageProps = {
-  params: Promise<{ locale: string; slug: string }>
-}
-
-export default async function Image({ params }: ImageProps) {
-  const { locale, slug } = await params
-  const typedLocale = hasLocale(routing.locales, locale) ? locale : routing.defaultLocale
-  const data = await getRegionPage(decodeSlug(slug), typedLocale, 1)
-
-  if (!data) {
-    const t = await getTranslations({ locale: typedLocale, namespace: 'Region' })
-
-    return renderOgImage({ locale: typedLocale, title: t('notFound') })
-  }
-
-  return renderOgImage({
-    eyebrow: typedLocale === 'ar' ? 'جهة' : 'Région',
-    locale: typedLocale,
-    title: data.region.name,
-  })
+export default async function Image() {
+  return renderLogoOgImage()
 }

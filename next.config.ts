@@ -31,6 +31,13 @@ const nextConfig: NextConfig = {
     // URLs need a standalone 404 document instead of a layout-based boundary.
     globalNotFound: true,
   },
+  /**
+   * The logo-only `opengraph-image` routes rasterise `logo-green.svg` at
+   * runtime, so include it explicitly for serverless tracing.
+   */
+  outputFileTracingIncludes: {
+    '/**/opengraph-image': ['./public/logo-green.svg'],
+  },
   images: {
     /**
      * Keep the ladder short, but include 640 so small phones at 2x DPR don't
@@ -81,7 +88,7 @@ const nextConfig: NextConfig = {
         pathname: '/api/media/file/**',
       },
       {
-        pathname: '/akarattv-white.png',
+        pathname: '/logo-white.svg',
       },
     ],
   },
@@ -96,14 +103,6 @@ const nextConfig: NextConfig = {
   },
   turbopack: {
     root: path.resolve(dirname),
-  },
-  /**
-   * The `opengraph-image` routes read the self-hosted Cairo file from
-   * `src/fonts` at runtime. Tracing usually detects `readFile(join(...))`, but
-   * a serverless bundle is unforgiving, so the font is included explicitly.
-   */
-  outputFileTracingIncludes: {
-    '/**/opengraph-image': ['./src/fonts/*.ttf'],
   },
   /**
    * The decorative backdrops in `public` are stable assets, so a CDN can keep

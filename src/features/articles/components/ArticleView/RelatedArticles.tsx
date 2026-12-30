@@ -4,6 +4,7 @@ import { ArrowIcon } from '@/shared/ui/icons'
 import type { Category, Media } from '@/payload-types'
 import type { Locale } from '@/i18n/routing'
 import { formatArticleDate } from '@/features/articles/lib/article'
+import { imageOptimizationSrc } from '@/shared/lib/media'
 
 import type { ArticleTeaser } from './types'
 import { articleHref, isDoc } from './utils'
@@ -23,18 +24,19 @@ type RelatedCardProps = {
 const RelatedCard = ({ locale, readLabel, teaser }: RelatedCardProps) => {
   const category = isDoc<Category>(teaser.category) ? teaser.category : null
   const image = isDoc<Media>(teaser.heroImage) ? teaser.heroImage : null
+  const imageSrc = image ? imageOptimizationSrc(image) : undefined
   const date = formatArticleDate(teaser.publishedAt, locale)
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-card border border-line bg-surface shadow-xs transition-all hover:border-gold-400">
       <div className="relative aspect-[16/9] overflow-hidden bg-green-100">
-        {image?.url ? (
+        {imageSrc ? (
           <Image
-            alt={image.alt ?? teaser.title}
+            alt={image?.alt ?? teaser.title}
             className="object-cover transition-transform duration-300 group-hover:scale-105"
             fill
             sizes="(min-width: 1024px) 30vw, (min-width: 768px) 33vw, 100vw"
-            src={image.url}
+            src={imageSrc}
           />
         ) : null}
       </div>

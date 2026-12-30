@@ -57,6 +57,9 @@ export function RichText({
     <LexicalRichText
       className={className ?? 'rich-text'}
       converters={converters}
+      // Payload maps `format: 'start'` to `text-align:left`, overriding the
+      // `dir="rtl"` on Arabic blocks. We emit logical alignment ourselves.
+      disableTextAlign
       data={content as unknown as SerializedEditorState}
     />
   )

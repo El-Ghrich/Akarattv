@@ -1,8 +1,9 @@
 import { defaultColors } from '@payloadcms/richtext-lexical'
 import Image from 'next/image'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 import type { Locale } from '@/i18n/routing'
+import { imageOptimizationSrc } from '@/shared/lib/media'
 
 import type { InfoBoxFields, MediaFields } from './types'
 
@@ -16,6 +17,34 @@ import type { InfoBoxFields, MediaFields } from './types'
  */
 export const dir = (_node: unknown, locale: Locale): 'ltr' | 'rtl' =>
   locale === 'ar' ? 'rtl' : 'ltr'
+
+/**
+ * Payload's default Lexical→JSX converter turns `format: 'start'` into
+ * `style="text-align:left"`, which overrides `dir="rtl"` on Arabic copy.
+ * `disableTextAlign` on <RichText> switches that off; this helper preserves
+ * explicitly chosen alignment with logical values in Arabic.
+ */
+export const textAlignStyle = (node: unknown, locale: Locale): CSSProperties | undefined => {
+  const format = (node as { format?: unknown }).format
+
+  if (typeof format !== 'string') return undefined
+
+  switch (format) {
+    case 'center':
+      return { textAlign: 'center' }
+    case 'justify':
+      return { textAlign: 'justify' }
+    case 'end':
+      return { textAlign: 'end' }
+    case 'right':
+      return locale === 'ar' ? { textAlign: 'end' } : { textAlign: 'right' }
+    case 'left':
+      return locale === 'ar' ? { textAlign: 'start' } : { textAlign: 'left' }
+    default:
+      // 'start' follows dir (right in Arabic, left in French).
+      return undefined
+  }
+}
 
 export const articleHref = (reference: unknown, locale: Locale): string => {
   if (reference !== null && typeof reference === 'object') {
@@ -48,7 +77,8 @@ export const image = (
   caption: null | string | undefined,
   locale: Locale,
 ): ReactNode => {
-  if (!media.url) return null
+  const src = imageOptimizationSrc(media)
+  if (!src) return null
 
   return (
     <figure className="rich-text__figure" dir={dir({}, locale)}>
@@ -58,7 +88,7 @@ export const image = (
         // Fall back to a 4:3 box for documents predating the media pipeline.
         height={media.height ?? 900}
         sizes={BODY_IMAGE_SIZES}
-        src={media.url}
+        src={src}
         width={media.width ?? 1200}
       />
       {caption ? <figcaption>{caption}</figcaption> : null}

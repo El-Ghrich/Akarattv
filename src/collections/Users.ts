@@ -25,6 +25,9 @@ export const Users: CollectionConfig = {
     group: l('Settings', 'Paramètres', 'الإعدادات'),
   },
   auth: {
+    // Four hours instead of Payload's 2-hour default, so editors are not
+    // interrupted mid-session by an expired JWT on admin form requests.
+    tokenExpiration: 4 * 60 * 60,
     // Per-account lockout in addition to the per-IP KV limiter below.
     maxLoginAttempts: 5,
     lockTime: 15 * 60 * 1000,

@@ -11,6 +11,7 @@ export type MediaFields = {
   height?: null | number
   mimeType?: null | string
   filename?: null | string
+  sizes?: Media['sizes']
 }
 
 export type ImageBlockFields = {

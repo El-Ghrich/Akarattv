@@ -3,6 +3,8 @@ import type { HomeCard, HomeLink } from '@/features/home/content'
 import type { Locale } from '@/i18n/routing'
 import { formatRelativeArticleDate, getReadingTime } from '@/features/articles/lib/article'
 import { articlePath, categoryPath, regionPath } from '@/shared/lib/urls'
+import { imageOptimizationSrc } from '@/shared/lib/media'
+
 import { HOUSING_LABEL, HOUSING_SLUGS, PRIORITY_REGION_SLUGS } from './constants'
 
 export const isDoc = <T,>(value: T | number | null | undefined): value is T =>
@@ -20,7 +22,7 @@ export const articleImage = (article: Article): { alt: string; src?: string } =>
 
   return {
     alt: media?.alt || article.title,
-    src: media?.sizes?.medium?.url ?? media?.url ?? undefined,
+    src: imageOptimizationSrc(media),
   }
 }
 

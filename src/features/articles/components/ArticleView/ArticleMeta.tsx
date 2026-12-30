@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { CalendarIcon, ClockIcon, RefreshIcon } from '@/shared/ui/icons'
 import type { Author, Media } from '@/payload-types'
 import { formatArticleDate } from '@/features/articles/lib/article'
+import { imageOptimizationSrc } from '@/shared/lib/media'
 
 import { isDoc } from './utils'
 
@@ -35,18 +36,19 @@ export function buildMetaItems({
 
   if (author) {
     const photo = isDoc<Media>(author.photo) ? author.photo : null
+    const photoSrc = photo ? imageOptimizationSrc(photo) : undefined
 
     items.push({
       key: 'author',
       node: (
         <span className="flex items-center gap-2.5">
-          {photo?.url ? (
+          {photoSrc ? (
             <Image
-              alt={photo.alt ?? author.name}
+              alt={photo?.alt ?? author.name}
               className="h-9 w-9 rounded-full border border-gold-500/40 object-cover"
               height={36}
               sizes="36px"
-              src={photo.url}
+              src={photoSrc}
               width={36}
             />
           ) : (

@@ -61,8 +61,9 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 - Brand assets: `public/logo-green.svg` and `public/logo-white.svg` are the
   canonical logos. After replacing them, run
   `node scripts/generate-brand-assets.mjs` to regenerate the PNG rasters,
-  favicons and PWA icons. Share images use the logo alone (or the article hero
-  on article pages); see [SEO](./seo.md).
+  favicons and PWA icons. Favicons/PWA icons use `logo-green.svg` on a
+  transparent background (no solid green square). Share images use the logo
+  alone (or the article hero on article pages); see [SEO](./seo.md).
 - Verify: `npx tsc --noEmit`, `npx vitest run`, `npm run build`; E2E is separate:
   `npm run test:e2e`.
 - Vitest clears the `R2_*` variables in `vitest.setup.ts`, so all test uploads
@@ -71,6 +72,13 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
   dev schema push under `VITEST` so the missing S3 columns never trigger an
   interactive data-loss prompt; run `npm run payload -- migrate` after schema
   changes.
+- Image optimization: Vercel's `/_next/image` rejects extensionless remote URLs
+  with `OPTIMIZED_EXTERNAL_IMAGE_REQUEST_UNAUTHORIZED`. `imageOptimizationSrc()`
+  in `src/shared/lib/media.ts` prefers the largest generated `.webp` derivative
+  for every `<Image src>`, and `withFilenameExtensionOnSignedURL()` plus
+  `Media.beforeOperation` append a MIME-derived extension to extensionless
+  uploads before the R2 key/receipt are created. Legacy extensionless R2 objects
+  still need a one-time rename (append `.jpg`) and a Vercel cache purge.
 - Known blocker: `npm run lint` fails on a pre-existing
   `@typescript-eslint/no-empty-object-type` config mismatch.
 
@@ -78,7 +86,8 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 
 - Payload: `DATABASE_URL`, `PAYLOAD_SECRET`, `CRON_SECRET`, optional
   `PAYLOAD_JOBS_AUTORUN` and `NEXT_PUBLIC_SERVER_URL` (canonical origin; also
-  used for Payload auth links). See [SEO](./seo.md).
+  used for Payload auth links). Admin tokens expire after 4 hours
+  (`auth.tokenExpiration` in `src/collections/Users.ts`). See [SEO](./seo.md).
 - Email: `RESEND_API_KEY`, `RESEND_FROM_ADDRESS`, optional `RESEND_FROM_NAME`
   (default `Akarat TV`) and staging-only `RESEND_OVERRIDE_RECIPIENT_ADDRESS`.
   Unset means Payload's no-email fallback.

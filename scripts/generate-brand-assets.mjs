@@ -13,9 +13,9 @@ const PUBLIC_DIR = path.join(process.cwd(), 'public')
 const GREEN_SVG = path.join(PUBLIC_DIR, 'logo-green.svg')
 const WHITE_SVG = path.join(PUBLIC_DIR, 'logo-white.svg')
 
-const BRAND_GREEN = '#0f2e04'
+const TRANSPARENT = { r: 0, g: 0, b: 0, alpha: 0 }
 
-/** Renders the logo centered on a square canvas. */
+/** Renders the logo centered on a square canvas with a transparent background. */
 const squareIcon = async (svg, size, background) => {
   const logo = await sharp(svg)
     .resize(Math.round(size * 0.82), Math.round(size * 0.82), { fit: 'inside' })
@@ -65,8 +65,8 @@ for (const [name, svg] of [
   )
 }
 
-// Favicons and PWA icons use the white logo on the dark green brand square so
-// they remain legible on both light and dark browser chrome.
+// Favicons and PWA icons use the transparent green logo directly, without a
+// solid background square.
 const iconSizes = [
   ['favicon-16x16.png', 16],
   ['favicon-32x32.png', 32],
@@ -77,7 +77,7 @@ const iconSizes = [
 
 const icoFrames = []
 for (const [name, size] of iconSizes) {
-  const png = await squareIcon(white, size, BRAND_GREEN)
+  const png = await squareIcon(green, size, TRANSPARENT)
   await writeFile(path.join(PUBLIC_DIR, name), png)
   if (size <= 32) icoFrames.push({ png, size })
 }

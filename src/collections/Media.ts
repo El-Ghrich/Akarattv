@@ -2,6 +2,7 @@ import type { CollectionConfig, ImageUploadFormatOptions } from 'payload'
 import { isAdmin, isAdminOrEditor } from '@/access'
 import { revalidationTags } from '@/shared/lib/cacheTags'
 import { l } from '@/shared/lib/labels'
+import { withMimeExtension } from '@/shared/lib/media'
 import { revalidateContent } from '@/shared/lib/revalidate'
 
 /**
@@ -36,6 +37,25 @@ export const Media: CollectionConfig = {
   },
   // Media is embedded in the cached article/home/category/region documents.
   hooks: {
+    /**
+     * Admin uploads bypass the server via `clientUploads` and are normalized in
+     * the presigned-URL endpoint. This covers programmatic/server-mediated
+     * uploads, where Payload derives the stored key from `req.file.name` before
+     * any other collection hook runs. Client uploads carry a receipt that binds
+     * their filename, so they are deliberately left untouched here.
+     */
+    beforeOperation: [
+      ({ req }) => {
+        const file = req.file as
+          | { clientUploadContext?: unknown; mimetype?: string; name?: string }
+          | null
+          | undefined
+
+        if (!file || file.clientUploadContext || typeof file.name !== 'string') return
+
+        file.name = withMimeExtension(file.name, file.mimetype)
+      },
+    ],
     afterChange: [() => revalidateContent(revalidationTags.media)],
     afterDelete: [() => revalidateContent(revalidationTags.media)],
   },

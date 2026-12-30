@@ -49,6 +49,7 @@ import { InfoBoxBlock } from './blocks/InfoBoxBlock'
 import { isAdmin, isAdminOrEditor } from './access'
 import { createResendEmailAdapter } from './features/email/lib/resendEmailAdapter'
 import { adminErrorHook } from './shared/lib/adminErrorHook'
+import { withFilenameExtensionOnSignedURL } from './shared/lib/clientUploadFilename'
 import { revalidationTags } from './shared/lib/cacheTags'
 import { l } from './shared/lib/labels'
 import { revalidateContent } from './shared/lib/revalidate'
@@ -88,7 +89,7 @@ const r2Enabled = Boolean(
 /** 12 MB. Enforced before sharp ever buffers the file. */
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 
-export default buildConfig({
+const config = buildConfig({
   admin: {
     user: Users.slug,
     importMap: {
@@ -325,3 +326,8 @@ export default buildConfig({
     fallback: true,
   }
 })
+
+// `s3Storage` registers the presigned client-upload endpoint while building
+// the config. Wrap it so extensionless uploads get a MIME-derived extension
+// before the R2 key and signed receipt are created.
+export default config.then((built) => withFilenameExtensionOnSignedURL(built))

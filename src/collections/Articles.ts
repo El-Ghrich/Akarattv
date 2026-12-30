@@ -237,7 +237,7 @@ export const Articles: CollectionConfig = {
     {
       type: 'ui',
       name: 'analytics',
-      label: l('Views since publication', 'Vues depuis la publication', 'المشاهدات منذ النشر'),
+      label: l('Views', 'Vues', 'المشاهدات'),
       admin: {
         components: {
           Cell: '@/features/analytics/components/ArticleViewsCell#ArticleViewsCell',

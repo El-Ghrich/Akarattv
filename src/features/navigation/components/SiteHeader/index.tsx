@@ -94,7 +94,7 @@ export async function SiteHeader({
               
                 <Image
                   alt={content.siteName}
-                  className="h-9 w-auto sm:h-11"
+                  className="h-12 w-auto sm:h-16"
                   // Above the fold, but far too small to deserve a preload.
                   height={1207}
                   loading="eager"

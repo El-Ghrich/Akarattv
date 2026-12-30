@@ -18,6 +18,7 @@ import {
   image,
   infoBoxLabel,
   relatedLabel,
+  textAlignStyle,
   textColor,
   youtubeId,
 } from './helpers'
@@ -63,7 +64,11 @@ export const createConverters = ({
 
     paragraph: ({ node, nodesToJSX }) => {
       const children = nodesToJSX({ nodes: node.children })
-      const paragraph = <p dir={dir(node, locale)}>{children.length > 0 ? children : <br />}</p>
+      const paragraph = (
+        <p dir={dir(node, locale)} style={textAlignStyle(node, locale)}>
+          {children.length > 0 ? children : <br />}
+        </p>
+      )
 
       if (!placement?.shouldInject || placement.afterNode !== node) return paragraph
 
@@ -83,7 +88,11 @@ export const createConverters = ({
 
       return React.createElement(
         tag,
-        { dir: dir(node, locale), ...(id ? { id: `section-${id}` } : {}) },
+        {
+          dir: dir(node, locale),
+          ...(id ? { id: `section-${id}` } : {}),
+          style: textAlignStyle(node, locale),
+        },
         children,
       )
     },
@@ -91,7 +100,11 @@ export const createConverters = ({
     quote: ({ node, nodesToJSX }) => {
       const children = nodesToJSX({ nodes: node.children })
 
-      return <blockquote dir={dir(node, locale)}>{children}</blockquote>
+      return (
+        <blockquote dir={dir(node, locale)} style={textAlignStyle(node, locale)}>
+          {children}
+        </blockquote>
+      )
     },
 
     list: ({ node, nodesToJSX }) => {
@@ -100,7 +113,11 @@ export const createConverters = ({
 
       return React.createElement(
         tag,
-        { className: `list-${node.listType ?? 'bullet'}`, dir: dir(node, locale) },
+        {
+          className: `list-${node.listType ?? 'bullet'}`,
+          dir: dir(node, locale),
+          style: textAlignStyle(node, locale),
+        },
         children,
       )
     },
@@ -147,7 +164,7 @@ export const createConverters = ({
 
         return (
           <figure className="rich-text__pullquote">
-            <blockquote dir={dir(node, locale)}>
+            <blockquote dir={dir(node, locale)} style={textAlignStyle(node, locale)}>
               <p>{fields.quote}</p>
             </blockquote>
             {fields.attribution ? (
@@ -171,7 +188,11 @@ export const createConverters = ({
             : null
 
         return (
-          <aside className="rich-text__related" dir={dir(node, locale)}>
+          <aside
+            className="rich-text__related"
+            dir={dir(node, locale)}
+            style={textAlignStyle(node, locale)}
+          >
             <span className="rich-text__related-label">{relatedLabel[locale]}</span>
             <a href={articleHref(article, locale)}>
               <span className="rich-text__related-title">
@@ -224,6 +245,7 @@ export const createConverters = ({
             className={`rich-text__infobox rich-text__infobox--${variant}`}
             dir={dir(node, locale)}
             role="note"
+            style={textAlignStyle(node, locale)}
           >
             <InfoIcon className="rich-text__infobox-icon" />
             <div className="rich-text__infobox-body">

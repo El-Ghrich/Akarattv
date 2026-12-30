@@ -8,6 +8,7 @@ import type { MostReadItem } from '@/features/analytics/lib/mostRead'
 import type { ArticleContent } from '@/features/articles/content/article'
 import type { Locale } from '@/i18n/routing'
 import { formatRelativeArticleDate } from '@/features/articles/lib/article'
+import { imageOptimizationSrc } from '@/shared/lib/media'
 
 import type { ArticleTeaser } from './types'
 import { articleHref, isDoc } from './utils'
@@ -65,6 +66,7 @@ export function ArticleRail({
               const image = isDoc<import('@/payload-types').Media>(item.heroImage)
                 ? item.heroImage
                 : null
+              const imageSrc = image ? imageOptimizationSrc(image) : undefined
               const relative = formatRelativeArticleDate(
                 item.publishedAt ?? item.createdAt,
                 locale,
@@ -77,13 +79,13 @@ export function ArticleRail({
                   key={item.id}
                 >
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-card bg-green-100">
-                    {image?.url ? (
+                    {imageSrc ? (
                       <Image
-                        alt={image.alt ?? item.title}
+                        alt={image?.alt ?? item.title}
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                         fill
                         sizes="64px"
-                        src={image.url}
+                        src={imageSrc}
                       />
                     ) : null}
                   </div>

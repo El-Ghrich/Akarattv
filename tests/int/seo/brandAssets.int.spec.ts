@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 const projectFile = (relativePath: string) => path.join(process.cwd(), relativePath)
@@ -20,6 +21,11 @@ const PNG_ASSETS = [
   'android-chrome-192x192.png',
   'android-chrome-512x512.png',
 ]
+
+const pngAlphaAtOrigin = async (png: Buffer): Promise<number> => {
+  const { data } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  return data[3] ?? -1
+}
 
 describe('brand assets', () => {
   it('ships the renamed SVG logos without scripts', () => {
@@ -73,5 +79,21 @@ describe('brand assets', () => {
     expect(readProjectFile('src/features/navigation/components/SiteHeader/index.tsx')).toContain("'/logo-white.svg'")
     expect(readProjectFile('src/features/navigation/components/SiteFooter/index.tsx')).toContain('"/logo-white.svg"')
     expect(readProjectFile('src/app/global-not-found.tsx')).toContain('"/logo-white.svg"')
+  })
+
+  it('uses the transparent green logo for favicons instead of a solid green square', async () => {
+    for (const name of ['favicon-16x16.png', 'favicon-32x32.png']) {
+      const bytes = readFileSync(projectFile(`public/${name}`))
+
+      expect(await pngAlphaAtOrigin(bytes), `${name} corner must be transparent`).toBe(0)
+    }
+
+    const ico = readFileSync(projectFile('public/favicon.ico'))
+    const frameSize = ico.readUInt32LE(6 + 8)
+    const frameOffset = ico.readUInt32LE(6 + 12)
+    const firstFrame = ico.subarray(frameOffset, frameOffset + frameSize)
+
+    expect(await pngAlphaAtOrigin(firstFrame), 'favicon.ico corner must be transparent').toBe(0)
+    expect(readProjectFile('scripts/generate-brand-assets.mjs')).toContain('squareIcon(green')
   })
 })

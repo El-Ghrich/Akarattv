@@ -99,6 +99,9 @@ source of truth. Details: [analytics](./analytics.md) · [ad creatives](./ads-sp
 - SEO: `SEO_NOINDEX=true` keeps every page out of search results while content
   is added; set `SEO_NOINDEX=false` and `NEXT_PUBLIC_SERVER_URL` together at
   launch, then redeploy. See [SEO](./seo.md).
+- Sentry: `SENTRY_ENABLED` (server/edge) and `NEXT_PUBLIC_SENTRY_ENABLED`
+  (client). Unset disables Sentry entirely — no init, no error capture, no
+  source-map upload. Set both to `true` to enable.
 - Public toggles: `NEXT_PUBLIC_GTM_ID` (empty disables GTM and the consent
   banner), `NEXT_PUBLIC_ADS_DEBUG` (local only),
   `NEXT_PUBLIC_ANONYMOUS_ANALYTICS_ENABLED` (production only; legal sign-off

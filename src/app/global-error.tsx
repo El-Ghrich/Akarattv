@@ -11,7 +11,10 @@ export default function GlobalError({
   retry: () => void
 }) {
   useEffect(() => {
-    Sentry.captureException(error)
+    if (typeof process.env.NEXT_PUBLIC_SENTRY_ENABLED === 'string' &&
+      process.env.NEXT_PUBLIC_SENTRY_ENABLED === 'true') {
+      Sentry.captureException(error)
+    }
   }, [error])
 
   return (

@@ -137,11 +137,18 @@ const nextConfig: NextConfig = {
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts')
 
-export default withSentryConfig(withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false }), {
-  org: 'akarat-tv',
-  project: 'javascript-nextjs',
-  // Source map upload only runs where SENTRY_AUTH_TOKEN is set (Vercel).
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-  silent: !process.env.CI,
-  widenClientFileUpload: true,
-})
+const sentryEnabled =
+  typeof process.env.SENTRY_ENABLED === 'string' && process.env.SENTRY_ENABLED === 'true'
+
+const baseConfig = withPayload(withNextIntl(nextConfig), { devBundleServerPackages: false })
+
+export default sentryEnabled
+  ? withSentryConfig(baseConfig, {
+      org: 'akarat-tv',
+      project: 'javascript-nextjs',
+      // Source map upload only runs where SENTRY_AUTH_TOKEN is set (Vercel).
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      silent: !process.env.CI,
+      widenClientFileUpload: true,
+    })
+  : baseConfig
